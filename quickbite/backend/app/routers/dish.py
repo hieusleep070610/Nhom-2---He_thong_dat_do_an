@@ -2,6 +2,7 @@ import math
 import unicodedata
 from decimal import Decimal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from datetime import date, datetime
 from datetime import timezone, timedelta
@@ -9,6 +10,8 @@ from datetime import timezone, timedelta
 from app.core.exceptions import NotFoundException
 from app.database.db import get_db
 from app.models.food import Dish, DishPriceHistory, DailyMenu
+from app.models.order import Order
+from app.models.order_item import OrderItem
 from app.models.dish_category import DishCategory
 from app.models.pickup_slot import PickupSlot, SlotDailyQuota
 from app.schemas.menu import (
@@ -127,7 +130,29 @@ def search_dishes(
 
 @router.get("/dishes", response_model=list[DishOut])
 def get_dishes(db: Session = Depends(get_db)):
-    return db.query(Dish).filter(Dish.is_available.is_(True)).all()
+    dishes = db.query(Dish).filter(Dish.is_available.is_(True)).all()
+    sold_rows = (
+        db.query(OrderItem.dish_id, func.coalesce(func.sum(OrderItem.quantity), 0))
+        .join(Order, Order.id == OrderItem.order_id)
+        .filter(Order.status != "cancelled", OrderItem.dish_id.isnot(None))
+        .group_by(OrderItem.dish_id)
+        .all()
+    )
+    sold_counts = {dish_id: int(quantity or 0) for dish_id, quantity in sold_rows}
+    return [
+        {
+            "id": dish.id,
+            "name": dish.name,
+            "price": dish.price,
+            "description": dish.description,
+            "is_available": dish.is_available,
+            "image_url": dish.image_url,
+            "category_id": dish.category_id,
+            "category_name": dish.category.name if dish.category else None,
+            "sold_count": sold_counts.get(dish.id, 0),
+        }
+        for dish in dishes
+    ]
 
 @router.post("/dishes", status_code=status.HTTP_201_CREATED)
 def create_dish(

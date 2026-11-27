@@ -15,7 +15,7 @@ async function categoryRequest(path = "", options = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (options.body) headers["Content-Type"] = "application/json";
   const response = await fetch(`${CATEGORY_API}${path}`, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
+  const data = await readApiResponse(response);
   if (!response.ok) throw new Error(data.detail || data.message || `Lỗi ${response.status}`);
   return data;
 }
@@ -53,7 +53,7 @@ async function loadCategories() {
     try {
       const response = await fetch(`${CONFIG.API_BASE_URL}/menu/dishes`, { headers: categoryToken() ? { Authorization: `Bearer ${categoryToken()}` } : {} });
       if (!response.ok) throw new Error(`Lỗi ${response.status}`);
-      const dishes = await response.json();
+      const dishes = await readApiResponse(response);
       document.getElementById("uncategorizedCount").textContent = dishes.filter((dish) => !dish.category_id).length.toLocaleString("vi-VN");
     } catch (_) { document.getElementById("uncategorizedCount").textContent = "—"; }
   }

@@ -46,57 +46,30 @@
         <p>Khám phá hàng trăm món ăn tươi ngon, giao nhanh đến tận nơi.</p>
         <a class="home-cta" href="pages/customer/menu.html">Khám phá thực đơn</a>
       </div>
-      <div class="home-art" aria-hidden="true">
-        <div class="plate"><span><i></i><i></i><i></i></span></div>
-      </div>
+      <div class="home-art" id="home-hero-image" aria-label="Món ăn nổi bật"></div>
     </section>
 
     <div class="home-head">
       <h2>Danh mục nổi bật</h2>
       <a href="pages/customer/menu.html">Xem tất cả →</a>
     </div>
-    <section class="home-cats" aria-label="Danh mục">
-      <article class="cat-card"><span>🍜</span>Món nước</article>
-      <article class="cat-card"><span>🍚</span>Cơm</article>
-      <article class="cat-card"><span>🥗</span>Healthy</article>
-      <article class="cat-card"><span>🍰</span>Tráng miệng</article>
-      <article class="cat-card"><span>🥤</span>Đồ uống</article>
+    <section class="home-cats" id="home-cats" aria-label="Danh mục món ăn">
+      <p class="home-state">Đang tải danh mục…</p>
     </section>
 
     <div class="home-head">
       <h2>Món được yêu thích</h2>
+      <a href="pages/customer/menu.html">Xem thực đơn →</a>
     </div>
-    <section class="home-foods" aria-label="Món được yêu thích">
-      <a class="food-card" href="pages/customer/dish.html">
-        <div class="art art-peach"><div class="plate"><span><i></i><i></i><i></i></span></div></div>
-        <h3>Bún bò Huế</h3>
-        <p>Đậm đà chuẩn vị cố đô</p>
-      </a>
-      <a class="food-card" href="pages/customer/dish.html">
-        <div class="art art-green"><div class="plate"><span><i></i><i></i><i></i></span></div></div>
-        <h3>Cơm gà xối mỡ</h3>
-        <p>Da giòn, cơm mềm</p>
-      </a>
-      <a class="food-card" href="pages/customer/dish.html">
-        <div class="art art-mint"><div class="plate"><span><i></i><i></i><i></i></span></div></div>
-        <h3>Salad cá hồi</h3>
-        <p>Tươi ngon, giàu dinh dưỡng</p>
-      </a>
-      <a class="food-card" href="pages/customer/dish.html">
-        <div class="art art-blue"><div class="plate"><span><i></i><i></i><i></i></span></div></div>
-        <h3>Mì Ý bò bằm</h3>
-        <p>Sốt cà chua đặc biệt</p>
-      </a>
+    <section class="home-foods" id="home-favorites" aria-label="Món được yêu thích">
+      <p class="home-state">Đang tải món ăn…</p>
     </section>
 
-    <section class="health-strip">
-      <div>
-        <strong>Kết nối hệ thống</strong>
-        <p>API: <code id="api-url"></code></p>
-        <div id="health-status" class="status"></div>
-      </div>
-      <button id="btn-recheck" class="home-cta" type="button">Kiểm tra lại</button>
+    <section class="home-category-sections" id="home-category-sections" aria-label="Món ăn theo danh mục">
+      <p class="home-state">Đang tải thực đơn…</p>
     </section>
+
+
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
@@ -104,6 +77,7 @@
   <script src="js/api/api.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/layout.js"></script>
+  <script src="js/pages/customer/home.js" defer></script>
   <script>
     document.getElementById("api-url").textContent = CONFIG.API_BASE_URL;
     async function checkHealth() {

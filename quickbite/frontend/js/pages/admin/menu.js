@@ -15,7 +15,7 @@ function authHeaders(json = false) {
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
-  const data = await response.json().catch(() => ({}));
+  const data = await readApiResponse(response);
   if (!response.ok) throw new Error(data.detail || data.message || `Lỗi ${response.status}`);
   return data;
 }
@@ -70,7 +70,7 @@ function renderDishes() {
   document.getElementById("dishMetricCategories").textContent = state.categories.length.toLocaleString("vi-VN");
   body.innerHTML = rows.map((dish) => `<tr>
     <td>${dish.image_url ? `<img class="dish-thumbnail" src="${escapeHtml(dish.image_url)}" alt="Ảnh ${escapeHtml(dish.name)}" loading="lazy">` : '<span class="admin-no-image" aria-label="Chưa có ảnh">＋</span>'}</td>
-    <td><strong>${escapeHtml(dish.name)}</strong><small class="admin-subcell">MON-${String(dish.id).padStart(3, "0")}</small></td><td>${escapeHtml(dish.category_name || "Chưa phân loại")}</td><td class="dish-price">${Number(dish.price).toLocaleString("vi-VN")}₫</td><td><span class="stock-badge ${dish.is_available ? "is-available" : "is-low"}"><i aria-hidden="true"></i>${dish.is_available ? "Đang bán" : "Tạm hết hàng"}</span></td>
+    <td><strong>${escapeHtml(dish.name)}</strong><small class="admin-subcell">MON-${String(dish.id).padStart(3, "0")}</small></td><td>${escapeHtml(dish.category_name || "Chưa phân loại")}</td><td class="dish-price">${Number(dish.price).toLocaleString("vi-VN")}₫</td><td><strong>${Number(dish.sold_count || 0).toLocaleString("vi-VN")}</strong> phần</td><td><span class="stock-badge ${dish.is_available ? "is-available" : "is-low"}"><i aria-hidden="true"></i>${dish.is_available ? "Đang bán" : "Tạm hết hàng"}</span></td>
     <td><div class="dish-actions"><button type="button" class="dish-action" data-action="edit-dish" data-id="${dish.id}">Sửa</button><button type="button" class="dish-action" data-action="view-recipe" data-id="${dish.id}">Công thức</button><button type="button" class="dish-action is-danger" data-action="delete-dish" data-id="${dish.id}">Xóa</button></div></td>
   </tr>`).join("");
   document.getElementById("dishState").hidden = filtered.length > 0;
@@ -111,7 +111,7 @@ async function loadDishCategories() {
   const select = document.getElementById("dishCategory");
   try {
     const response = await fetch(`${CONFIG.API_BASE_URL}/categories`, { headers: authHeaders() });
-    const data = await response.json().catch(() => ({}));
+    const data = await readApiResponse(response);
     if (!response.ok) throw new Error(data.detail || `Lỗi ${response.status}`);
     state.categories = data;
     select.innerHTML = '<option value="">Chưa phân loại</option>' + state.categories.map((category) => `<option value="${category.id}">${escapeHtml(category.name)}</option>`).join("");

@@ -61,7 +61,7 @@ async function cancelOrderById(orderId, row) {
       body: JSON.stringify({ reason: reason.trim() || null }),
     });
 
-    const data = await res.json().catch(() => ({}));
+    const data = await readApiResponse(res);
     if (!res.ok) {
       throw new Error(data.message || data.detail || `Hủy đơn thất bại (HTTP ${res.status})`);
     }

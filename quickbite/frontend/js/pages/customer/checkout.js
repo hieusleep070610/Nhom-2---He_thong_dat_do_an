@@ -75,7 +75,7 @@ async function loadDateData({ preserveNotice = false } = {}) {
       fetch(`${CONFIG.API_BASE_URL}/menu/pickup-slots?service_date=${encodeURIComponent(pickupDate.value)}`),
     ]);
     if (!menuResponse.ok || !slotResponse.ok) throw new Error("Không lấy được dữ liệu ngày nhận từ máy chủ.");
-    const [menu, slotData] = await Promise.all([menuResponse.json(), slotResponse.json()]);
+    const [menu, slotData] = await Promise.all([readApiResponse(menuResponse), readApiResponse(slotResponse)]);
     if (!menu || !Array.isArray(menu.items) || !slotData || !Array.isArray(slotData.slots)) {
       throw new Error("Dữ liệu ngày nhận không đúng định dạng.");
     }

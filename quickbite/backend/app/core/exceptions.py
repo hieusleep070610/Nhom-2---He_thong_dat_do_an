@@ -10,32 +10,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 ERROR_RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
-        "status": {
-            "type": "string",
-            "enum": ["error"],
-            "description": "Trạng thái của phản hồi.",
-        },
-        "code": {
+        "statusCode": {
             "type": "integer",
             "description": "Mã trạng thái HTTP.",
         },
+        "error": {"type": "string", "nullable": True, "description": "Mã hoặc nội dung lỗi; null nếu thành công."},
         "message": {
             "type": "string",
             "description": "Mô tả lỗi.",
         },
-        "details": {
-            "description": "Thông tin lỗi bổ sung; có thể là object, danh sách hoặc null.",
-            "oneOf": [
-                {"type": "object"},
-                {"type": "array"},
-                {"type": "string"},
-                {"type": "number"},
-                {"type": "boolean"},
-                {"type": "null"},
-            ],
-        },
+        "data": {"description": "Dữ liệu hoặc chi tiết lỗi; có thể là object, danh sách hoặc null."},
+        "path": {"type": "string", "description": "Đường dẫn API."},
+        "timestamp": {"type": "string", "format": "date-time", "description": "Thời điểm phản hồi UTC."},
     },
-    "required": ["status", "code", "message", "details"],
+    "required": ["statusCode", "error", "message", "data", "path", "timestamp"],
 }
 
 
@@ -57,105 +45,17 @@ def _error_response(description: str, example: dict) -> dict:
 
 
 ERROR_RESPONSES = {
-    "400": _error_response(
-        "Yêu cầu không hợp lệ hoặc vi phạm quy tắc nghiệp vụ.",
-        {
-            "status": "error",
-            "code": 400,
-            "message": "Dữ liệu không hợp lệ",
-            "details": None,
-        },
-    ),
-    "401": _error_response(
-        "Chưa xác thực hoặc thông tin xác thực không hợp lệ.",
-        {
-            "status": "error",
-            "code": 401,
-            "message": "Token không hợp lệ",
-            "details": None,
-        },
-    ),
-    "403": _error_response(
-        "Người dùng không có quyền thực hiện thao tác.",
-        {
-            "status": "error",
-            "code": 403,
-            "message": "Bạn không có quyền thực hiện hành động này",
-            "details": None,
-        },
-    ),
-    "404": _error_response(
-        "Không tìm thấy tài nguyên được yêu cầu.",
-        {
-            "status": "error",
-            "code": 404,
-            "message": "Không tìm thấy tài nguyên",
-            "details": None,
-        },
-    ),
-    "409": _error_response(
-        "Yêu cầu xung đột với trạng thái hoặc dữ liệu hiện tại.",
-        {
-            "status": "error",
-            "code": 409,
-            "message": "Trạng thái đơn hàng không hợp lệ",
-            "details": {"code": "INVALID_ORDER_STATE"},
-        },
-    ),
-    "413": _error_response(
-        "Nội dung gửi lên vượt quá giới hạn cho phép.",
-        {
-            "status": "error",
-            "code": 413,
-            "message": "Kích thước tệp vượt quá giới hạn cho phép",
-            "details": None,
-        },
-    ),
-    "415": _error_response(
-        "Định dạng nội dung gửi lên không được hỗ trợ.",
-        {
-            "status": "error",
-            "code": 415,
-            "message": "Định dạng tệp không được hỗ trợ",
-            "details": None,
-        },
-    ),
-    "422": _error_response(
-        "Dữ liệu đầu vào không đúng định dạng hoặc không vượt qua kiểm tra.",
-        {
-            "status": "error",
-            "code": 422,
-            "message": "Dữ liệu đầu vào không đúng định dạng",
-            "details": [{"field": "quantity", "msg": "Input should be greater than 0"}],
-        },
-    ),
-    "500": _error_response(
-        "Đã xảy ra lỗi không mong muốn trên máy chủ.",
-        {
-            "status": "error",
-            "code": 500,
-            "message": "Lỗi máy chủ nội bộ. Vui lòng thử lại sau.",
-            "details": None,
-        },
-    ),
-    "502": _error_response(
-        "Dịch vụ bên thứ ba trả về phản hồi không hợp lệ.",
-        {
-            "status": "error",
-            "code": 502,
-            "message": "Không thể tải ảnh lên dịch vụ lưu trữ",
-            "details": None,
-        },
-    ),
-    "503": _error_response(
-        "Dịch vụ hiện không khả dụng; vui lòng thử lại sau.",
-        {
-            "status": "error",
-            "code": 503,
-            "message": "Dịch vụ tạm thời không khả dụng",
-            "details": None,
-        },
-    ),
+    "400": _error_response('Yêu cầu không hợp lệ hoặc vi phạm quy tắc nghiệp vụ.', {'statusCode': 400, 'error': 'Dữ liệu không hợp lệ', 'message': 'Dữ liệu không hợp lệ', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "401": _error_response('Chưa xác thực hoặc thông tin xác thực không hợp lệ.', {'statusCode': 401, 'error': 'Token không hợp lệ', 'message': 'Token không hợp lệ', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "403": _error_response('Người dùng không có quyền thực hiện thao tác.', {'statusCode': 403, 'error': 'Bạn không có quyền thực hiện hành động này', 'message': 'Bạn không có quyền thực hiện hành động này', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "404": _error_response('Không tìm thấy tài nguyên được yêu cầu.', {'statusCode': 404, 'error': 'Không tìm thấy tài nguyên', 'message': 'Không tìm thấy tài nguyên', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "409": _error_response('Yêu cầu xung đột với trạng thái hoặc dữ liệu hiện tại.', {'statusCode': 409, 'error': 'Trạng thái đơn hàng không hợp lệ', 'message': 'Trạng thái đơn hàng không hợp lệ', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "413": _error_response('Nội dung gửi lên vượt quá giới hạn cho phép.', {'statusCode': 413, 'error': 'Kích thước tệp vượt quá giới hạn cho phép', 'message': 'Kích thước tệp vượt quá giới hạn cho phép', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "415": _error_response('Định dạng nội dung gửi lên không được hỗ trợ.', {'statusCode': 415, 'error': 'Định dạng tệp không được hỗ trợ', 'message': 'Định dạng tệp không được hỗ trợ', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "422": _error_response('Dữ liệu đầu vào không đúng định dạng hoặc không vượt qua kiểm tra.', {'statusCode': 422, 'error': 'Dữ liệu đầu vào không đúng định dạng', 'message': 'Dữ liệu đầu vào không đúng định dạng', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "500": _error_response('Đã xảy ra lỗi không mong muốn trên máy chủ.', {'statusCode': 500, 'error': 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.', 'message': 'Lỗi máy chủ nội bộ. Vui lòng thử lại sau.', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "502": _error_response('Dịch vụ bên thứ ba trả về phản hồi không hợp lệ.', {'statusCode': 502, 'error': 'Không thể tải ảnh lên dịch vụ lưu trữ', 'message': 'Không thể tải ảnh lên dịch vụ lưu trữ', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
+    "503": _error_response('Dịch vụ hiện không khả dụng; vui lòng thử lại sau.', {'statusCode': 503, 'error': 'Dịch vụ tạm thời không khả dụng', 'message': 'Dịch vụ tạm thời không khả dụng', 'data': None, 'path': '/api/resource', 'timestamp': '2026-11-26T12:00:00Z'}),
 }
 
 
@@ -252,11 +152,24 @@ def setup_exception_handlers(app):
         )
         schemas = openapi_schema.setdefault("components", {}).setdefault("schemas", {})
         schemas["APIErrorResponse"] = deepcopy(ERROR_RESPONSE_SCHEMA)
+        schemas["APIResponse"] = deepcopy(ERROR_RESPONSE_SCHEMA)
 
         for path_item in openapi_schema["paths"].values():
             for operation in path_item.values():
                 if not isinstance(operation, dict) or "responses" not in operation:
                     continue
+                for status_code, response in operation["responses"].items():
+                    if not str(status_code).startswith("2") or status_code == "204":
+                        continue
+                    content = response.get("content", {})
+                    json_content = content.get("application/json")
+                    if not json_content:
+                        continue
+                    original_schema = json_content.get("schema", {})
+                    json_content["schema"] = {
+                        "allOf": [{"$ref": "#/components/schemas/APIResponse"}],
+                        "properties": {"data": original_schema},
+                    }
                 for status_code, response in ERROR_RESPONSES.items():
                     existing = operation["responses"].get(status_code, {})
                     operation["responses"][status_code] = {

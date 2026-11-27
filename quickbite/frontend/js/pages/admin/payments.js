@@ -47,7 +47,7 @@ async function paymentLoad() {
     const response = await fetch(`${CONFIG.API_BASE_URL}/orders`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
-    const data = await response.json().catch(() => ({}));
+    const data = await readApiResponse(response);
     if (!response.ok) throw new Error(data.detail || data.message || `Lỗi ${response.status}`);
     paymentOrders = Array.isArray(data) ? data : (data.data || []);
     renderPayments();
@@ -155,7 +155,7 @@ document.getElementById("paymentRows").addEventListener("click", async (event) =
               },
               body: JSON.stringify({ reason: "Admin hoàn tiền đơn đã hủy/từ chối" }),
             });
-            const payload = await res.json().catch(() => ({}));
+            const payload = await readApiResponse(res);
             if (!res.ok) {
               throw new Error(payload.detail || payload.message || "Không hoàn tiền được.");
             }

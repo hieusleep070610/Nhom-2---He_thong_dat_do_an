@@ -221,6 +221,36 @@
   color: #ea580c;
 }
 
+.orders-btn--cancel {
+  color: #b42318;
+  border: 1px solid #fecdca;
+  background: #fff;
+}
+
+.orders-btn--cancel:hover {
+  background: #fef3f2;
+}
+
+.order-detail-cancel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #eaecf0;
+}
+
+.order-detail-cancel p {
+  margin: 0;
+  color: #667085;
+  font-size: 14px;
+}
+
+@media (max-width: 520px) {
+  .order-detail-cancel { align-items: flex-start; flex-direction: column; }
+}
+
 .orders-pagination {
   display: flex;
   justify-content: center;

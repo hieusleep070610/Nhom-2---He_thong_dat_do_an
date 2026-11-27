@@ -132,6 +132,22 @@ function escapeHtml(value) {
   return div.innerHTML;
 }
 
+function optimizeDishImageUrl(url, width = 720) {
+  if (!url) return "";
+  try {
+    const image = new URL(url, window.location.href);
+    if (image.hostname === "res.cloudinary.com" && image.pathname.includes("/image/upload/")) {
+      const marker = "/image/upload/";
+      const [before, after] = image.pathname.split(marker);
+      const alreadyOptimized = /^(?:f_auto|q_auto|w_\d+|h_\d+|c_[a-z]+|g_[a-z]+|dpr_[^/]+)(?:,|\/)/.test(after);
+      if (!alreadyOptimized) image.pathname = `${before}${marker}f_auto,q_auto,w_${width},c_limit/${after}`;
+    }
+    return image.href;
+  } catch {
+    return url;
+  }
+}
+
 // 45000 -> "45.000 ₫"
 function formatMoney(value) {
   return Number(value).toLocaleString("vi-VN") + " ₫";

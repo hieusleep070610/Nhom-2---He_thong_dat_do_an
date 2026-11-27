@@ -132,7 +132,7 @@ async function loadDish() {
 
     if (heroImage && selectedDish.image_url) {
       heroImage.hidden = false;
-      heroImage.src = selectedDish.image_url;
+      heroImage.src = optimizeDishImageUrl(selectedDish.image_url, 1200);
       heroImage.onerror = showPlaceholderImage;
       heroImage.parentElement.querySelector(".plate")?.remove();
     } else showPlaceholderImage();
