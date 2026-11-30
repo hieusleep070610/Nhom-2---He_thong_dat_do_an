@@ -8,7 +8,7 @@
 //   await api.put("/orders/1", { note: "Ghi chú mới" });
 //   await api.delete("/orders/1");
 //
-// Các hàm trả về data bên trong envelope API chuẩn.
+// Các hàm trả về thẳng dữ liệu JSON (đã lấy sẵn response.data).
 // Nếu lỗi, hàm sẽ throw ApiError -> bắt bằng try/catch và hiện error.message cho người dùng.
 
 class ApiError extends Error {
@@ -34,7 +34,6 @@ http.interceptors.request.use((config) => {
 
 // Lấy câu thông báo lỗi dễ đọc từ response của FastAPI
 function getErrorMessage(data, status) {
-  if (data && typeof data.message === "string") return data.message;
   if (data && Array.isArray(data.details) && data.details.length) {
     return data.details
       .map((e) => `${e.field ?? e.loc?.[e.loc.length - 1] ?? "field"}: ${e.msg}`)
@@ -65,14 +64,22 @@ http.interceptors.response.use(
 );
 
 const api = {
-  get: (path, params) => http.get(path, { params }).then((res) => unwrapApiResponse(res.data, res.status)),
-  post: (path, body, config = {}) => http.post(path, body, config).then((res) => unwrapApiResponse(res.data, res.status)),
-  put: (path, body) => http.put(path, body).then((res) => unwrapApiResponse(res.data, res.status)),
-  delete: (path) => http.delete(path).then((res) => unwrapApiResponse(res.data, res.status)),
+  get: (path, params) => http.get(path, { params }).then((res) => unwrap(res.data)),
+  post: (path, body, config = {}) => http.post(path, body, config).then((res) => unwrap(res.data)),
+  put: (path, body) => http.put(path, body).then((res) => unwrap(res.data)),
+  patch: (path, body) => http.patch(path, body).then((res) => unwrap(res.data)),
+  delete: (path) => http.delete(path).then((res) => unwrap(res.data)),
 };
 
-function unwrapApiResponse(payload, status = 200) {
-  const responseStatus = Number(payload?.statusCode ?? status);
-  if (responseStatus >= 400 || payload?.error) throw new ApiError(getErrorMessage(payload, responseStatus), responseStatus, payload);
-  return payload && Object.hasOwn(payload, "statusCode") && Object.hasOwn(payload, "path") ? payload.data : payload;
+function unwrap(payload) {
+  return payload && typeof payload === "object" && "statusCode" in payload ? payload.data : payload;
 }
+
+const dishPriceApi = {
+  updatePrice: (dishId, newPrice, reason = "") =>
+    api.patch(`/menu/dishes/${dishId}/price`, {
+      new_price: Number(newPrice),
+      reason: reason && reason.trim() ? reason.trim() : null,
+    }),
+  getPriceHistory: (dishId) => api.get(`/menu/dishes/${dishId}/price-history`),
+};

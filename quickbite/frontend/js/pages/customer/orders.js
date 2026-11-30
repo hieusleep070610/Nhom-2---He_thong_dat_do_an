@@ -166,11 +166,7 @@ function renderList() {
                 >
                   Xem chi tiết
                 </button>
-                ${["pending", "confirmed"].includes(String(order.status || "").toLowerCase()) ? `
-                  <button type="button" class="orders-btn orders-btn--cancel btn-cancel-order"
-                    data-order-id="${escapeHtml(order.id)}" data-order-code="${escapeHtml(order.code || `#${order.id}`)}">
-                    Hủy đơn
-                  </button>` : ""}
+                ${["pending", "confirmed"].includes(order.status) ? `<button type="button" class="orders-btn orders-btn--ghost btn-cancel-order" data-order-id="${escapeHtml(order.id)}" data-order-code="${escapeHtml(order.code || `#${order.id}`)}">Hủy đơn</button>` : ""}
               </div>
             </article>
           `;
@@ -333,32 +329,7 @@ function renderOrderDetail(detail) {
       <span>Tổng thanh toán</span>
       <strong>${formatMoney(detail.total_amount ?? 0)}</strong>
     </div>
-    ${["pending", "confirmed"].includes(String(detail.status || "").toLowerCase()) ? `
-      <div class="order-detail-cancel">
-        <p>Bạn có thể hủy đơn cho đến khi bếp bắt đầu chuẩn bị.</p>
-        <button type="button" class="orders-btn orders-btn--cancel btn-cancel-order"
-          data-order-id="${escapeHtml(detail.id)}" data-order-code="${escapeHtml(detail.code || `#${detail.id}`)}">
-          Hủy đơn hàng
-        </button>
-      </div>` : ""}
   `;
-}
-
-async function cancelCustomerOrder(orderId, orderCode) {
-  if (!window.confirm(`Bạn có chắc muốn hủy đơn ${orderCode || `#${orderId}`}?`)) return;
-  try {
-    const result = await api.post(`/orders/${encodeURIComponent(orderId)}/cancel`, {
-      reason: "Khách hàng hủy đơn trước khi bếp bắt đầu chuẩn bị",
-    });
-    if (!modalBackdropEl.hidden) closeDetailModal();
-    const refunded = Number(result?.refunded_amount || 0);
-    showToast(refunded > 0
-      ? `Đã hủy đơn và hoàn ${formatMoney(refunded)} vào ví.`
-      : "Đã hủy đơn hàng thành công.");
-    await loadOrders();
-  } catch (error) {
-    showToast(error?.message || "Không thể hủy đơn hàng.", "error");
-  }
 }
 
 async function handleOpenOrderDetail(orderId) {
@@ -411,9 +382,12 @@ searchEl.addEventListener("input", (event) => {
 listEl.addEventListener("click", (event) => {
   const cancelBtn = event.target.closest(".btn-cancel-order");
   if (cancelBtn) {
-    event.preventDefault();
     event.stopPropagation();
-    cancelCustomerOrder(cancelBtn.dataset.orderId, cancelBtn.dataset.orderCode);
+    const reason = window.prompt("Lý do hủy đơn (có thể để trống):", "");
+    if (reason === null) return;
+    api.post(`/orders/${encodeURIComponent(cancelBtn.dataset.orderId)}/cancel`, { reason })
+      .then(() => loadOrders())
+      .catch((error) => window.alert(error.message || "Không thể hủy đơn hàng."));
     return;
   }
   const btn = event.target.closest(".btn-view-detail");
@@ -422,13 +396,6 @@ listEl.addEventListener("click", (event) => {
   if (orderId) {
     handleOpenOrderDetail(orderId);
   }
-});
-
-modalBodyEl.addEventListener("click", (event) => {
-  const cancelBtn = event.target.closest(".btn-cancel-order");
-  if (!cancelBtn) return;
-  event.preventDefault();
-  cancelCustomerOrder(cancelBtn.dataset.orderId, cancelBtn.dataset.orderCode);
 });
 
 closeModalBtn.addEventListener("click", closeDetailModal);

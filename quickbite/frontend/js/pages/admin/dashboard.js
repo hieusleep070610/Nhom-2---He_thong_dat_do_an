@@ -5,9 +5,9 @@ const escape = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAl
 async function adminGet(path) {
   const token = localStorage.getItem("access_token") || sessionStorage.getItem("access_token");
   const response = await fetch(`${ADMIN_API}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  const data = await readApiResponse(response);
-  if (!response.ok) throw new Error(data.detail || data.message || `Lỗi ${response.status}`);
-  return data;
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || `Lỗi ${response.status}`);
+  return data?.statusCode ? data.data : data;
 }
 
 function showDashboardError(message) {
@@ -44,6 +44,122 @@ function renderRevenueChart(orders) {
   });
   const max = Math.max(1, ...days.map((day) => day.amount));
   chart.innerHTML = days.map((day, index) => `<div class="dashboard-chart-day"><span class="dashboard-chart-value">${day.amount ? money(day.amount) : "0₫"}</span><div class="dashboard-chart-track"><i class="${index === days.length - 1 ? "is-today" : ""}" style="height:${Math.max(3, Math.round(day.amount / max * 100))}%"></i></div><span>${day.date.toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" })}</span></div>`).join("");
+}
+
+function buildSalesQuery({ groupBy = "day", dateFrom = "", dateTo = "" } = {}) {
+  const params = new URLSearchParams();
+  params.set("group_by", groupBy === "week" ? "week" : "day");
+  if (dateFrom) params.set("date_from", dateFrom);
+  if (dateTo) params.set("date_to", dateTo);
+  return `/reports/sales?${params.toString()}`;
+}
+
+function formatSalesLabel(item, groupBy) {
+  if (groupBy === "week") {
+    return item.period || `${item.start_date || ""} - ${item.end_date || ""}`.trim();
+  }
+  const rawDate = item.period || item.start_date;
+  const dateObj = rawDate ? new Date(`${rawDate}T00:00:00`) : null;
+  if (dateObj && !Number.isNaN(dateObj.getTime())) {
+    return dateObj.toLocaleDateString("vi-VN", { day: "numeric", month: "numeric" });
+  }
+  return String(rawDate || "");
+}
+
+function updateSalesSummary(reportData, items, groupBy) {
+  const summaryNode = document.getElementById("servingsSummaryText");
+  if (!summaryNode) return;
+
+  const totalServings = items.reduce((sum, item) => sum + Number(item.total_servings_sold || 0), 0);
+  const totalOrders = items.reduce((sum, item) => sum + Number(item.total_orders || 0), 0);
+  const modeText = (reportData?.group_by || groupBy) === "week" ? "theo tuần" : "theo ngày";
+  const rangeText = reportData?.date_from || reportData?.date_to
+    ? ` (${reportData.date_from || "..."} đến ${reportData.date_to || "..."})`
+    : "";
+
+  summaryNode.textContent = `Tổng ${totalServings.toLocaleString("vi-VN")} suất bán · ${totalOrders.toLocaleString("vi-VN")} đơn · Nhóm ${modeText}${rangeText}`;
+}
+
+function renderServingsChart(reportData, groupBy = "day") {
+  const chart = document.getElementById("dashboardServingsChart");
+  if (!chart) return;
+
+  const items = Array.isArray(reportData?.items) ? reportData.items : [];
+  updateSalesSummary(reportData, items, groupBy);
+
+  if (!items.length) {
+    chart.innerHTML = '<p class="admin-muted">Không có dữ liệu số suất bán trong khoảng thời gian đã chọn.</p>';
+    return;
+  }
+
+  const maxServings = Math.max(1, ...items.map((item) => Number(item.total_servings_sold || 0)));
+
+  chart.innerHTML = items.map((item, index) => {
+    const servings = Number(item.total_servings_sold || 0);
+    const orders = Number(item.total_orders || 0);
+    const heightPercent = servings > 0 ? Math.max(4, Math.round((servings / maxServings) * 100)) : 0;
+    const label = formatSalesLabel(item, groupBy);
+    const tooltip = item.start_date && item.end_date
+      ? `${item.period} (${item.start_date} -> ${item.end_date}) · ${servings.toLocaleString("vi-VN")} suất · ${orders.toLocaleString("vi-VN")} đơn`
+      : `${label} · ${servings.toLocaleString("vi-VN")} suất · ${orders.toLocaleString("vi-VN")} đơn`;
+
+    return `
+      <div class="dashboard-chart-day" title="${escape(tooltip)}">
+        <span class="dashboard-chart-value">${servings.toLocaleString("vi-VN")} suất</span>
+        <div class="dashboard-chart-track">
+          <i class="${index === items.length - 1 ? "is-today" : ""}" style="height:${heightPercent}%"></i>
+        </div>
+        <span>${escape(label)}</span>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadServingsChart(filter = {}) {
+  const chart = document.getElementById("dashboardServingsChart");
+  if (!chart) return;
+
+  const groupBy = filter.groupBy || document.getElementById("servingsGroupBy")?.value || "day";
+  const dateFrom = filter.dateFrom ?? document.getElementById("servingsDateFrom")?.value ?? "";
+  const dateTo = filter.dateTo ?? document.getElementById("servingsDateTo")?.value ?? "";
+
+  if (dateFrom && dateTo && dateFrom > dateTo) {
+    chart.innerHTML = '<p class="admin-state is-error">Ngày bắt đầu không được lớn hơn ngày kết thúc.</p>';
+    return;
+  }
+
+  chart.innerHTML = '<p class="admin-muted">Đang tải biểu đồ số suất bán…</p>';
+
+  try {
+    const data = await adminGet(buildSalesQuery({ groupBy, dateFrom, dateTo }));
+    renderServingsChart(data, data?.group_by || groupBy);
+  } catch (error) {
+    chart.innerHTML = `<p class="admin-state is-error">${escape(error.message || "Không tải được dữ liệu số suất bán.")}</p>`;
+  }
+}
+
+function initServingsFilter() {
+  const form = document.getElementById("servingsFilterForm");
+  const resetBtn = document.getElementById("servingsFilterReset");
+  if (!form) return;
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadServingsChart({
+      groupBy: document.getElementById("servingsGroupBy")?.value || "day",
+      dateFrom: document.getElementById("servingsDateFrom")?.value || "",
+      dateTo: document.getElementById("servingsDateTo")?.value || "",
+    });
+  });
+
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      document.getElementById("servingsGroupBy").value = "day";
+      document.getElementById("servingsDateFrom").value = "";
+      document.getElementById("servingsDateTo").value = "";
+      loadServingsChart({ groupBy: "day", dateFrom: "", dateTo: "" });
+    });
+  }
 }
 
 async function loadDashboard() {
@@ -84,4 +200,6 @@ document.getElementById("exportReport").addEventListener("click", async () => {
   finally { button.disabled = false; }
 });
 
+initServingsFilter();
 loadDashboard();
+loadServingsChart();

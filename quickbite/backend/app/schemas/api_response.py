@@ -1,8 +1,7 @@
 from datetime import datetime, timezone
-from typing import Generic, Optional, TypeVar
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
-
 
 T = TypeVar("T")
 
@@ -13,8 +12,8 @@ def get_utc_now() -> datetime:
 
 class APIResponse(BaseModel, Generic[T]):
     statusCode: int
-    error: Optional[str] = None
+    error: str | None = None
     message: str
-    data: Optional[T] = None
+    data: T | None = None
     path: str
     timestamp: datetime = Field(default_factory=get_utc_now)

@@ -46,65 +46,29 @@
         <p>Khám phá hàng trăm món ăn tươi ngon, giao nhanh đến tận nơi.</p>
         <a class="home-cta" href="pages/customer/menu.html">Khám phá thực đơn</a>
       </div>
-      <div class="home-art" id="home-hero-image" aria-label="Món ăn nổi bật"></div>
+      <div class="home-art" aria-hidden="true">
+        <div class="no-image" role="img" aria-label="No image"><span aria-hidden="true">▧</span><small>No image</small></div>
+      </div>
     </section>
 
     <div class="home-head">
       <h2>Danh mục nổi bật</h2>
       <a href="pages/customer/menu.html">Xem tất cả →</a>
     </div>
-    <section class="home-cats" id="home-cats" aria-label="Danh mục món ăn">
-      <p class="home-state">Đang tải danh mục…</p>
-    </section>
+    <section class="home-cats" id="home-categories" aria-label="Danh mục"><p>Đang tải danh mục…</p></section>
 
     <div class="home-head">
       <h2>Món được yêu thích</h2>
-      <a href="pages/customer/menu.html">Xem thực đơn →</a>
     </div>
-    <section class="home-foods" id="home-favorites" aria-label="Món được yêu thích">
-      <p class="home-state">Đang tải món ăn…</p>
-    </section>
-
-    <section class="home-category-sections" id="home-category-sections" aria-label="Món ăn theo danh mục">
-      <p class="home-state">Đang tải thực đơn…</p>
-    </section>
-
-
+    <section class="home-foods" id="home-favorites" aria-label="Món được yêu thích"><p>Đang tải món ăn…</p></section>
+    <div id="home-category-dishes"></div>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
   <script src="js/config/config.js"></script>
   <script src="js/api/api.js"></script>
+  <script src="js/pages/customer/home.js"></script>
   <script src="js/utils.js"></script>
   <script src="js/layout.js"></script>
-  <script src="js/pages/customer/home.js" defer></script>
-  <script>
-    document.getElementById("api-url").textContent = CONFIG.API_BASE_URL;
-    async function checkHealth() {
-      const status = document.getElementById("health-status");
-      try {
-        const data = await api.get("/health");
-        status.textContent = data.database === "connected"
-          ? "Backend OK · MySQL: connected"
-          : "Backend chạy nhưng MySQL lỗi";
-        status.className = "status " + (data.database === "connected" ? "status-ok" : "status-error");
-      } catch (error) {
-        status.textContent = error.message || "Không kết nối được backend";
-        status.className = "status status-error";
-      }
-    }
-    document.getElementById("btn-recheck").addEventListener("click", checkHealth);
-    checkHealth();
-    const savedUser = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (savedUser) {
-      try {
-        const user = JSON.parse(savedUser);
-        const name = user.full_name || "Tài khoản";
-        document.getElementById("home-account-name").textContent = "Xin chào, " + name;
-        document.getElementById("home-account-avatar").textContent = name.trim().charAt(0).toUpperCase();
-        document.getElementById("home-account").href = "pages/customer/profile.html";
-      } catch (error) { /* giữ nút đăng nhập */ }
-    }
-  </script>
 </body>
 </html>
