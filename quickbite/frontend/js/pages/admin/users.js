@@ -32,7 +32,7 @@ async function userRequest(path, options = {}) {
     throw new Error(typeof message === "string" ? message : `Backend trả về lỗi HTTP ${response.status}.`);
   }
   if (!data) throw new Error("Backend không trả về dữ liệu JSON hợp lệ.");
-  return data;
+  return data?.statusCode ? data.data : data;
 }
 const userEscape = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 function userStatus(text, type = "info") { const el = document.getElementById("userState"); el.textContent = text; el.className = `admin-state is-${type}`; el.hidden = false; }

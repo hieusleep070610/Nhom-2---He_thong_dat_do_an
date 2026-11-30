@@ -23,7 +23,7 @@ async function ingredientRequest(path = "", options = {}) {
       : data.detail;
     throw new Error(detail || data.message || `Lỗi ${response.status}`);
   }
-  return data;
+  return data?.statusCode ? data.data : data;
 }
 
 function ingredientState(message, type = "info") {
