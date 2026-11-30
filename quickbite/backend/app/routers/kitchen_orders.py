@@ -1,10 +1,9 @@
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.database.db import get_db
-from app.routers.auth import get_current_user
+from app.routers.auth import get_current_kitchen
 from app.schemas.kitchen_order import (
     KitchenOrderDecisionRequest,
     KitchenOrderDecisionResponse,
@@ -19,14 +18,6 @@ router = APIRouter(
 )
 
 
-def _require_kitchen_or_admin(current_user) -> None:
-    if current_user.user_id not in settings.admin_user_ids:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Bạn không có quyền truy cập chức năng nhà bếp.",
-        )
-
-
 @router.get("", response_model=list[KitchenOrderResponse])
 def list_orders_by_date_and_slot(
     pickup_date: date = Query(..., description="Ngày nhận đơn (YYYY-MM-DD)"),
@@ -35,10 +26,9 @@ def list_orders_by_date_and_slot(
     order_status: OrderStatusEnum | None = Query(
         default=None, alias="status", description="Lọc theo trạng thái"
     ),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_kitchen),
     db: Session = Depends(get_db),
 ):
-    _require_kitchen_or_admin(current_user)
     return get_kitchen_orders(
         db=db,
         pickup_date=pickup_date,
@@ -52,10 +42,9 @@ def list_orders_by_date_and_slot(
 def accept_or_reject_order(
     order_id: int,
     payload: KitchenOrderDecisionRequest,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_kitchen),
     db: Session = Depends(get_db),
 ):
-    _require_kitchen_or_admin(current_user)
     return decide_order(
         db=db,
         order_id=order_id,
