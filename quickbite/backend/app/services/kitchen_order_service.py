@@ -10,6 +10,7 @@ from app.schemas.kitchen_order import (
     KitchenOrderDecisionResponse,
     OrderStatusEnum,
 )
+from app.services.ingredient_stock_service import deduct_order_ingredient_stock
 from app.services.order_service import update_order_status
 
 
@@ -80,6 +81,7 @@ def decide_order(
         )
 
     if payload.action == KitchenDecisionEnum.ACCEPT:
+        deduct_order_ingredient_stock(db=db, order_id=order_id)
         updated_order = update_order_status(
             db=db,
             order_id=order_id,
