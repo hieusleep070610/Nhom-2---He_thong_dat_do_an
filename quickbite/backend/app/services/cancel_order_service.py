@@ -84,7 +84,7 @@ def cancel_order(
 
     if current_status not in CANCELLABLE_STATUSES:
         raise ConflictException(
-            message="Chỉ có thể hủy đơn hàng khi chưa chế biến.",
+            message="Đơn đã bắt đầu chế biến hoặc đã hoàn tất nên không thể hủy.",
             code="ORDER_ALREADY_IN_PREPARATION",
             details={"order_id": order.id, "current_status": order.status},
         )
@@ -105,7 +105,7 @@ def cancel_order(
                 f"{order.note} | Lý do hủy: {clean_reason}"
                 if order.note
                 else f"Lý do hủy: {clean_reason}"
-            )
+            )[:200]
 
         db.add(
             OrderStatusHistory(
@@ -177,7 +177,7 @@ def reject_order(
             f"{order.note} | Lý do từ chối: {clean_reason}"
             if order.note
             else f"Lý do từ chối: {clean_reason}"
-        )
+        )[:200]
 
         db.add(
             OrderStatusHistory(

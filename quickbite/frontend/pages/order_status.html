@@ -1,111 +1,27 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Foodie - Chi tiết đơn hàng</title>
-    <link rel="stylesheet" href="../css/common/style.css">
-    <link rel="stylesheet" href="../css/order_status.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Foodie - Lịch sử chế biến</title>
+  <link rel="stylesheet" href="../css/kitchen_orders.css">
 </head>
-
 <body>
-    <header class="topbar">
-        <div class="brand">
-            <span class="brand-logo">foodie</span>
-            <span class="brand-title">Ăn ngon mỗi ngày</span>
-        </div>
-
-        <div class="topbar-right">
-            <div class="search-box-top">
-                <input id="top-search-input" type="text" class="search-input-top"
-                    placeholder="⌕  Tìm kiếm mã đơn / món...">
-            </div>
-
-            <nav class="topbar-nav">
-                <a href="#">Trang chủ</a>
-                <a href="#">Thực đơn</a>
-                <a href="#">Đơn hàng</a>
-            </nav>
-        </div>
-    </header>
-    <main class="main-context">
-        <section class="page-header">
-            <h2 id="page-status-title">Đơn hàng đang được chuẩn bị</h2>
-            <p id="page-status-subtitle">Quản lý và theo dõi hoạt động Foodie</p>
-        </section>
-        <section class="stats-grid">
-
-            <div class="stat-card border-orange">
-                <span class="stat-label">Mã đơn</span>
-                <strong id="stat-order-code" class="stat-value">ORD2026112201</strong>
-            </div>
-
-            <div class="stat-card border-green">
-                <span class="stat-label">Món / Khách hàng</span>
-                <strong id="stat-restaurant-name" class="stat-value">Cơm gà</strong>
-            </div>
-
-            <div class="stat-card border-blue">
-                <span class="stat-label">Tổng tiền</span>
-                <strong id="stat-delivery-address" class="stat-value">95.000đ</strong>
-            </div>
-
-            <div class="stat-card border-red">
-                <span class="stat-label">Trạng thái</span>
-                <strong id="stat-order-status" class="stat-value">Đã giao</strong>
-            </div>
-
-        </section>
-        <section class="tracking-card">
-            <div class="progress-container">
-
-                <div class="progress-line">
-                    <div id="progress-line-active" class="progress-line-active"></div>
-                </div>
-
-                <div class="progress-step" data-step="confirmed">
-                    <div class="step-circle"></div>
-                    <span>Đã xác nhận</span>
-                </div>
-
-                <div class="progress-step" data-step="preparing">
-                    <div class="step-circle"></div>
-                    <span>Đang chuẩn bị</span>
-                </div>
-
-                <div class="progress-step" data-step="ready">
-                    <div class="step-circle"></div>
-                    <span>Đang giao</span>
-                </div>
-
-                <div class="progress-step" data-step="completed">
-                    <div class="step-circle"></div>
-                    <span>Đã giao</span>
-                </div>
-
-            </div>
-            <div class="delivery-info">
-                <h3>Thông tin đơn hàng</h3>
-
-                <div id="selected-order-detail" class="delivery-detail">
-                    <span>Khách hàng:</span>
-                    <strong id="driver-name">Nguyen Van An</strong>
-
-                    <span class="separator">•</span>
-
-                    <span id="driver-phone">Thanh toán: unpaid • 22/11/2026 19:45</span>
-                </div>
-            </div>
-
-        </section>
-
-    </main>
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script src="../js/config/config.js"></script>
-    <script src="../js/api/api.js"></script>
-    <script src="../js/utils.js"></script>
-    <script src="../js/pages/kitchen/order_status.js"></script>
+  <header class="topbar">
+    <div class="brand"><a class="brand-logo" href="kitchen_orders.html">Foodie</a><span class="brand-title">KHU VỰC BẾP</span></div>
+    <nav class="topbar-nav" aria-label="Điều hướng khu vực bếp"><a href="kitchen_orders.html">Hàng đợi</a><a href="order_detail.html">Chi tiết chế biến</a><a href="order_status.html" aria-current="page">Lịch sử</a></nav>
+  </header>
+  <main class="app-container">
+    <aside class="sidebar"><div class="sidebar-top"><div class="menu-category-label">BẾP</div><div class="nav-menu"><a href="kitchen_orders.html" class="nav-item">Hàng đợi bếp</a><a href="order_detail.html" class="nav-item">Chi tiết chế biến</a><a href="order_status.html" class="nav-item active">Lịch sử chế biến</a></div></div><div class="sidebar-bottom"><button class="kitchen-logout" type="button" data-kitchen-logout><span aria-hidden="true">↪</span> Đăng xuất</button></div></aside>
+    <section class="content main-context">
+      <section class="page-header"><div><h1 class="page-title">Lịch sử chế biến</h1><p class="page-description">Tra cứu đơn theo ngày và xem từng lần đổi trạng thái.</p></div><div class="kitchen-filters"><label for="historyDate">Ngày nhận:</label><input id="historyDate" type="date"><button id="historyRefresh" class="btn-secondary-outline" type="button">Tải lại</button></div></section>
+      <div id="historyFeedback" class="kitchen-feedback" role="status" aria-live="polite"></div>
+      <section class="table-card"><div class="queue-tabs" id="historyTabs"><button type="button" class="tab-active" data-status="all">Tất cả</button><button type="button" class="tab-inactive" data-status="preparing">Đang chuẩn bị</button><button type="button" class="tab-inactive" data-status="ready">Sẵn sàng nhận</button><button type="button" class="tab-inactive" data-status="completed">Hoàn tất</button><button type="button" class="tab-inactive" data-status="cancelled">Đã hủy</button></div><div id="historyList" class="kitchen-history-list"><div class="kitchen-empty">Đang tải lịch sử…</div></div></section>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="../js/config/config.js"></script><script src="../js/api/api.js"></script>
+  <script src="../js/pages/kitchen/kitchen_order_history.js"></script>
+  <script src="../js/pages/kitchen/kitchen_header.js"></script>
 </body>
-
 </html>

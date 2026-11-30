@@ -360,6 +360,23 @@
   padding: 18px 20px;
 }
 
+.cancel-order-dialog { max-width: 480px; }
+.cancel-order-form { display: grid; gap: 10px; }
+.cancel-order-form label { color: #374151; font-size: .9rem; font-weight: 600; }
+.cancel-order-form label span { color: #6b7280; font-size: .8rem; font-weight: 400; }
+.cancel-order-form label > span[aria-hidden="true"] { color: #dc2626; }
+.cancel-order-form select,
+.cancel-order-form textarea { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 10px 12px; background: #fff; color: #111827; font: inherit; }
+.cancel-order-form textarea { resize: vertical; min-height: 84px; }
+.cancel-order-form select:focus,
+.cancel-order-form textarea:focus { outline: 3px solid #ff7a1a33; border-color: #f97316; }
+.cancel-form-meta { display: flex; justify-content: space-between; gap: 12px; color: #6b7280; font-size: .75rem; }
+.cancel-form-meta small:last-child { white-space: nowrap; }
+.cancel-order-info { padding: 10px 12px; border-radius: 8px; background: #f9fafb; color: #4b5563; font-size: .82rem; }
+.cancel-order-info p + p { margin-top: 4px; }
+.cancel-order-error { color: #b91c1c; font-size: .85rem; }
+.cancel-order-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
 .order-detail-meta {
   display: grid;
   gap: 8px;

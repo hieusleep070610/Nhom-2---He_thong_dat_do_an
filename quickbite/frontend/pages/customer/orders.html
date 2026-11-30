@@ -77,11 +77,38 @@
     </div>
   </div>
 
+  <div id="cancel-order-modal" class="order-modal-backdrop" hidden>
+    <section class="order-modal cancel-order-dialog" role="dialog" aria-modal="true" aria-labelledby="co-title">
+      <header class="order-modal-header">
+        <div><h2 id="co-title">Hủy đơn hàng</h2><p class="order-modal-sub">Đơn chỉ hủy được trước khi bếp bắt đầu chuẩn bị.</p></div>
+        <button type="button" class="order-modal-close" id="co-close" aria-label="Đóng">&times;</button>
+      </header>
+      <form id="cancel-order-form" class="order-modal-body cancel-order-form">
+        <label for="co-reason">Lý do hủy <span aria-hidden="true">*</span></label>
+        <select id="co-reason" required>
+          <option value="">Chọn lý do</option>
+          <option value="Đặt nhầm món hoặc số lượng">Đặt nhầm món hoặc số lượng</option>
+          <option value="Thay đổi kế hoạch">Thay đổi kế hoạch</option>
+          <option value="Thời gian nhận không phù hợp">Thời gian nhận không phù hợp</option>
+          <option value="Tạo nhầm đơn">Tạo nhầm đơn</option>
+          <option value="other">Lý do khác</option>
+        </select>
+        <label for="co-reason-other">Ghi chú thêm <span>(không bắt buộc)</span></label>
+        <textarea id="co-reason-other" rows="3" maxlength="100" placeholder="Thêm thông tin nếu cần"></textarea>
+        <div class="cancel-form-meta"><small id="co-hint">Nếu chọn “Lý do khác”, vui lòng mô tả ngắn ở phần ghi chú.</small><small><span id="co-counter">0</span>/100</small></div>
+        <div class="cancel-order-info"><p id="co-stock">Suất món đã giữ chỗ sẽ được hoàn lại.</p><p id="co-payment">Nếu đã thanh toán bằng ví, tiền sẽ được hoàn tự động.</p></div>
+        <p id="co-error" class="cancel-order-error" role="alert" hidden></p>
+        <div class="cancel-order-actions"><button type="button" class="orders-btn orders-btn--secondary" id="co-close-secondary">Quay lại</button><button type="submit" class="orders-btn orders-btn--cancel" id="co-submit">Xác nhận hủy</button></div>
+      </form>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
   <script src="../../js/utils.js"></script>
   <script src="../../js/config/config.js"></script>
   <script src="../../js/api/api.js"></script>
   <script src="../../js/layout.js"></script>
   <script src="../../js/pages/customer/orders.js" defer></script>
+  <script src="../../js/pages/customer/cancle-order.js" defer></script>
 </body>
 </html>

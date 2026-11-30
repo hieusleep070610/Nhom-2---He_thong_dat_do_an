@@ -24,6 +24,7 @@ class UserResponse(UserBase):
     id: int = Field(validation_alias="user_id")
     phone: str | None = None
     address: str | None = None
+    is_active: bool = True
     role_id: int | None = None
     role: str | None = None
     roles: list[str] = Field(default_factory=list)
@@ -37,6 +38,10 @@ class UserAddressUpdate(BaseModel):
 
 class UserRoleUpdate(BaseModel):
     role_id: int = Field(..., ge=1, le=3)
+
+
+class UserStatusUpdate(BaseModel):
+    is_active: bool
 
 
 class TokenResponse(BaseModel):

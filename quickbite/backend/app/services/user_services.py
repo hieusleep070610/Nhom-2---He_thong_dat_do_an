@@ -16,6 +16,7 @@ def to_user_response(user: User) -> UserResponse:
         "full_name": user.full_name,
         "phone": user.phone,
         "address": user.address,
+        "is_active": user.is_active,
         "role_id": primary_role.id if primary_role else None,
         "role": primary_role.name if primary_role else None,
         "roles": [role.name for role in roles],

@@ -2,29 +2,22 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.database.db import get_db
-from app.routers.auth import get_current_user
+from app.routers.auth import get_current_kitchen_staff
 from app.schemas.kitchen_order import (
     KitchenOrderDecisionRequest,
     KitchenOrderDecisionResponse,
     KitchenOrderResponse,
     OrderStatusEnum,
 )
+from app.schemas.order import OrderStatusUpdate
 from app.services.kitchen_order_service import decide_order, get_kitchen_orders
+from app.services.order_service import update_order_status
 
 router = APIRouter(
     prefix="/kitchen/orders",
     tags=["Kitchen Orders"],
 )
-
-
-def _require_kitchen_or_admin(current_user) -> None:
-    if current_user.user_id not in settings.admin_user_ids:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Bạn không có quyền truy cập chức năng nhà bếp.",
-        )
 
 
 @router.get("", response_model=list[KitchenOrderResponse])
@@ -35,10 +28,9 @@ def list_orders_by_date_and_slot(
     order_status: OrderStatusEnum | None = Query(
         default=None, alias="status", description="Lọc theo trạng thái"
     ),
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_kitchen_staff),
     db: Session = Depends(get_db),
 ):
-    _require_kitchen_or_admin(current_user)
     return get_kitchen_orders(
         db=db,
         pickup_date=pickup_date,
@@ -52,13 +44,34 @@ def list_orders_by_date_and_slot(
 def accept_or_reject_order(
     order_id: int,
     payload: KitchenOrderDecisionRequest,
-    current_user=Depends(get_current_user),
+    current_user=Depends(get_current_kitchen_staff),
     db: Session = Depends(get_db),
 ):
-    _require_kitchen_or_admin(current_user)
     return decide_order(
         db=db,
         order_id=order_id,
         payload=payload,
         changed_by=current_user.user_id,
     )
+
+
+@router.patch("/{order_id}/status")
+def update_kitchen_order_status(
+    order_id: int,
+    payload: OrderStatusUpdate,
+    current_user=Depends(get_current_kitchen_staff),
+    db: Session = Depends(get_db),
+):
+    new_status = payload.new_status.strip().lower()
+    if new_status not in {"preparing", "ready", "completed"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bếp chỉ được chuyển đơn sang đang chuẩn bị, sẵn sàng nhận hoặc hoàn tất.",
+        )
+    order = update_order_status(
+        db=db,
+        order_id=order_id,
+        new_status=new_status,
+        changed_by=current_user.user_id,
+    )
+    return {"order_id": order.id, "status": order.status, "message": "Đã cập nhật trạng thái đơn."}

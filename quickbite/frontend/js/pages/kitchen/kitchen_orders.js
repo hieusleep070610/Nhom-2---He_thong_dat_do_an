@@ -23,7 +23,10 @@ const els = {
   rejectModal: document.getElementById("rejectReasonModal"),
   rejectBackdrop: document.getElementById("rejectModalBackdrop"),
   rejectOrderInfo: document.getElementById("rejectModalOrderInfo"),
+  rejectReasonSelect: document.getElementById("rejectReasonSelect"),
   rejectReasonInput: document.getElementById("rejectReasonInput"),
+  rejectReasonCount: document.getElementById("rejectReasonCount"),
+  rejectReasonHint: document.getElementById("rejectReasonHint"),
   rejectReasonError: document.getElementById("rejectReasonError"),
   cancelRejectBtn: document.getElementById("cancelRejectBtn"),
   confirmRejectBtn: document.getElementById("confirmRejectBtn"),
@@ -140,6 +143,15 @@ function getStatusBadgeHtml(status) {
   if (normalized === "confirmed") {
     return `<span class="status-badge status-confirmed">Đã tiếp nhận</span>`;
   }
+  if (normalized === "preparing") {
+    return `<span class="status-badge status-preparing">Đang chuẩn bị</span>`;
+  }
+  if (normalized === "ready") {
+    return `<span class="status-badge status-ready">Sẵn sàng nhận</span>`;
+  }
+  if (normalized === "completed") {
+    return `<span class="status-badge status-completed">Hoàn tất</span>`;
+  }
   if (normalized === "cancelled") {
     return `<span class="status-badge status-cancelled">Đã hủy / Từ chối</span>`;
   }
@@ -195,6 +207,8 @@ function renderOrders() {
       const status = String(order.status || "").toLowerCase();
       const isPending = status === "pending";
       const isBusy = state.submittingOrderId === orderId;
+      const nextStatus = status === "confirmed" ? "preparing" : status === "preparing" ? "ready" : status === "ready" ? "completed" : null;
+      const nextActionLabel = nextStatus === "preparing" ? "Bắt đầu chuẩn bị" : nextStatus === "ready" ? "Sẵn sàng nhận" : "Đánh dấu hoàn tất";
 
       const noteHtml = order.note
         ? `<div class="queue-item-note">Ghi chú: ${escapeHtml(order.note)}</div>`
@@ -221,7 +235,9 @@ function renderOrders() {
             Từ chối
           </button>
         `
-        : "";
+        : nextStatus
+          ? `<button type="button" class="btn-accept" data-action="status" data-next-status="${nextStatus}" data-order-id="${escapeHtml(orderId)}" ${isBusy ? "disabled" : ""}>${isBusy ? "Đang xử lý..." : nextActionLabel}</button>`
+          : "";
 
       return `
         <div class="queue-item" data-order-id="${escapeHtml(orderId)}">
@@ -282,10 +298,14 @@ async function submitOrderDecision(orderId, action, reason = null) {
       ? { action: "reject", reason: reason.trim() }
       : { action: "accept" };
 
-    const res = await http.patch(`/kitchen/orders/${orderId}/decision`, body);
-    const payload = res?.data;
+    const payload = await api.patch(
+      action === "status"
+        ? `/kitchen/orders/${orderId}/status`
+        : `/kitchen/orders/${orderId}/decision`,
+      action === "status" ? { new_status: reason } : body,
+    );
     showFeedback(
-      payload?.message || (action === "accept" ? "Đã tiếp nhận đơn." : "Đã từ chối đơn."),
+      payload?.message || (action === "accept" ? "Đã tiếp nhận đơn." : action === "status" ? "Đã cập nhật trạng thái đơn." : "Đã từ chối đơn."),
       "success",
     );
     await loadKitchenOrders();
@@ -301,11 +321,14 @@ function openRejectModal(order) {
   state.pendingRejectOrder = order;
   const code = order?.code || `#${order?.id}`;
   els.rejectOrderInfo.textContent = `Đơn ${code} • Giờ nhận: ${getPickupTimeText(order)}`;
+  els.rejectReasonSelect.value = "";
   els.rejectReasonInput.value = "";
+  els.rejectReasonCount.textContent = "0";
+  els.rejectReasonHint.textContent = "Nếu chọn “Lý do khác”, vui lòng mô tả ngắn ở phần ghi chú.";
   els.rejectReasonError.textContent = "";
   els.rejectModal.classList.remove("hidden");
   els.rejectModal.setAttribute("aria-hidden", "false");
-  els.rejectReasonInput.focus();
+  els.rejectReasonSelect.focus();
 }
 
 function closeRejectModal() {
@@ -360,6 +383,8 @@ function bindEvents() {
 
     if (action === "accept") {
       submitOrderDecision(orderId, "accept");
+    } else if (action === "status") {
+      submitOrderDecision(orderId, "status", btn.dataset.nextStatus);
     } else if (action === "reject") {
       openRejectModal(order);
     }
@@ -368,13 +393,43 @@ function bindEvents() {
   els.cancelRejectBtn.addEventListener("click", closeRejectModal);
   els.rejectBackdrop.addEventListener("click", closeRejectModal);
 
+  els.rejectReasonSelect.addEventListener("change", () => {
+    if (els.rejectReasonSelect.value === "other") els.rejectReasonInput.focus();
+    els.rejectReasonHint.textContent = els.rejectReasonSelect.value === "other"
+      ? "Vui lòng mô tả lý do khác trong phần ghi chú."
+      : "Ghi chú thêm là tùy chọn.";
+    const selected = els.rejectReasonSelect.value;
+    const detail = els.rejectReasonInput.value.trim();
+    els.rejectReasonCount.textContent = String((selected === "other" ? detail : [selected, detail].filter(Boolean).join(" — ")).length);
+    els.rejectReasonError.textContent = "";
+  });
+
+  els.rejectReasonInput.addEventListener("input", () => {
+    const selected = els.rejectReasonSelect.value;
+    const extra = els.rejectReasonInput.value.trim();
+    const reason = selected === "other" ? extra : [selected, extra].filter(Boolean).join(" — ");
+    els.rejectReasonCount.textContent = String(reason.length);
+    els.rejectReasonError.textContent = "";
+  });
+
   els.confirmRejectBtn.addEventListener("click", async () => {
     const order = state.pendingRejectOrder;
     if (!order) return;
 
-    const reason = els.rejectReasonInput.value.trim();
+    const selected = els.rejectReasonSelect.value.trim();
+    const detail = els.rejectReasonInput.value.trim();
+    const reason = selected === "other" ? detail : [selected, detail].filter(Boolean).join(" — ");
     if (!reason) {
-      els.rejectReasonError.textContent = "Vui lòng nhập lý do từ chối đơn.";
+      els.rejectReasonError.textContent = selected === "other" ? "Vui lòng nhập lý do từ chối cụ thể." : "Vui lòng chọn lý do từ chối đơn.";
+      (selected === "other" ? els.rejectReasonInput : els.rejectReasonSelect).focus();
+      return;
+    }
+    if (reason.length > 150) {
+      els.rejectReasonError.textContent = "Lý do từ chối tối đa 150 ký tự.";
+      return;
+    }
+    if (selected === "other" && !detail) {
+      els.rejectReasonError.textContent = "Vui lòng mô tả lý do khác.";
       els.rejectReasonInput.focus();
       return;
     }

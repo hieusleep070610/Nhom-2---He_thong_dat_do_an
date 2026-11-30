@@ -4,14 +4,14 @@
   if (!modal || !form) return;
 
   const titleEl = document.getElementById("co-title");
-  const noteEl = document.getElementById("co-note");
   const reasonSelect = document.getElementById("co-reason");
   const reasonOther = document.getElementById("co-reason-other");
+  const reasonCounter = document.getElementById("co-counter");
+  const reasonHint = document.getElementById("co-hint");
   const errorEl = document.getElementById("co-error");
   const stockEl = document.getElementById("co-stock");
-  const preparedEl = document.getElementById("co-prepared");
-  const paymentEl = document.getElementById("co-payment");
   const closeBtn = document.getElementById("co-close");
+  const closeSecondaryBtn = document.getElementById("co-close-secondary");
   const submitBtn = document.getElementById("co-submit");
 
   let activeOrderId = null;
@@ -19,19 +19,18 @@
   function openCancelModal(orderId, orderCode) {
     activeOrderId = orderId;
     form.reset();
-    if (reasonOther) reasonOther.hidden = true;
+    if (reasonCounter) reasonCounter.textContent = "0";
     if (errorEl) {
       errorEl.hidden = true;
       errorEl.textContent = "";
     }
     if (titleEl) titleEl.textContent = `Hủy đơn ${orderCode || `#${orderId}`}`;
-    if (noteEl) noteEl.textContent = "Đơn hàng chỉ có thể hủy khi chưa bắt đầu chế biến.";
-    if (stockEl) stockEl.textContent = "Hoàn lại toàn bộ suất món và nguyên liệu đã giữ chỗ.";
-    if (preparedEl) preparedEl.textContent = "Hệ thống sẽ từ chối hủy nếu bếp đã bắt đầu chuẩn bị.";
-    if (paymentEl) paymentEl.textContent = "Nếu đã thanh toán qua ví, tiền sẽ được hoàn tự động vào ví.";
+    if (stockEl) stockEl.textContent = "Suất món đã giữ chỗ sẽ được hoàn lại sau khi hủy.";
+    if (reasonHint) reasonHint.textContent = "Nếu chọn “Lý do khác”, vui lòng mô tả ngắn ở phần ghi chú.";
 
     modal.hidden = false;
     document.body.classList.add("modal-open");
+    reasonSelect?.focus();
   }
 
   function closeCancelModal() {
@@ -54,15 +53,20 @@
   });
 
   reasonSelect?.addEventListener("change", () => {
-    const isOther = reasonSelect.value === "other";
-    if (reasonOther) {
-      reasonOther.hidden = !isOther;
-      if (isOther) reasonOther.focus();
-    }
+    if (reasonSelect.value === "other") reasonOther?.focus();
+    if (reasonHint) reasonHint.textContent = reasonSelect.value === "other"
+      ? "Vui lòng mô tả lý do khác trong phần ghi chú."
+      : "Ghi chú thêm là tùy chọn.";
+    if (errorEl) errorEl.hidden = true;
+  });
+
+  reasonOther?.addEventListener("input", () => {
+    if (reasonCounter) reasonCounter.textContent = String(reasonOther.value.length);
     if (errorEl) errorEl.hidden = true;
   });
 
   closeBtn?.addEventListener("click", closeCancelModal);
+  closeSecondaryBtn?.addEventListener("click", closeCancelModal);
   modal.addEventListener("click", (event) => {
     if (event.target === modal) closeCancelModal();
   });
@@ -73,11 +77,21 @@
 
     const selected = (reasonSelect?.value || "").trim();
     const custom = (reasonOther?.value || "").trim();
-    const reason = selected === "other" ? custom : selected;
+    const reason = selected === "other" ? custom : [selected, custom].filter(Boolean).join(" — ");
 
     if (!reason) {
       if (errorEl) {
-        errorEl.textContent = "Vui lòng chọn hoặc nhập lý do hủy đơn.";
+        errorEl.textContent = selected === "other" ? "Vui lòng ghi lý do hủy cụ thể." : "Vui lòng chọn lý do hủy đơn.";
+        errorEl.hidden = false;
+      }
+      if (selected === "other") reasonOther?.focus();
+      else reasonSelect?.focus();
+      return;
+    }
+
+    if (reason.length > 150) {
+      if (errorEl) {
+        errorEl.textContent = "Lý do hủy tối đa 150 ký tự.";
         errorEl.hidden = false;
       }
       return;
@@ -111,5 +125,9 @@
     } finally {
       submitBtn.disabled = false;
     }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.hidden) closeCancelModal();
   });
 })();

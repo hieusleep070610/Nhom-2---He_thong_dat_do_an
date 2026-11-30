@@ -11,7 +11,7 @@
 <body>
     <header class="topbar">
         <div class="brand">
-            <span class="brand-logo">Foodie</span>
+            <a class="brand-logo" href="kitchen_orders.html">Foodie</a>
             <span class="brand-title">KHU VỰC BẾP</span>
         </div>
 
@@ -19,10 +19,10 @@
             <div class="search-box-top">
                 <input type="text" id="kitchenSearchInput" class="search-input-top" placeholder="Tìm mã đơn, món...">
             </div>
-            <nav class="topbar-nav">
-                <a href="#">Trang chủ</a>
-                <a href="#">Thực đơn</a>
-                <a href="#">Đơn hàng</a>
+            <nav class="topbar-nav" aria-label="Điều hướng khu vực bếp">
+                <a href="kitchen_orders.html" aria-current="page">Hàng đợi</a>
+                <a href="order_detail.html">Chi tiết chế biến</a>
+                <a href="order_status.html">Lịch sử</a>
             </nav>
         </div>
     </header>
@@ -37,7 +37,7 @@
                     <a href="order_status.html" class="nav-item">Lịch sử chế biến</a>
                 </div>
             </div>
-            <div class="sidebar-bottom"></div>
+            <div class="sidebar-bottom"><button class="kitchen-logout" type="button" data-kitchen-logout><span aria-hidden="true">↪</span> Đăng xuất</button></div>
         </aside>
 
         <div class="content">
@@ -82,6 +82,9 @@
                     <div class="queue-tabs" id="kitchenQueueTabs">
                         <button type="button" class="tab-active" data-status="pending">Đơn mới</button>
                         <button type="button" class="tab-inactive" data-status="confirmed">Đã tiếp nhận</button>
+                        <button type="button" class="tab-inactive" data-status="preparing">Đang chuẩn bị</button>
+                        <button type="button" class="tab-inactive" data-status="ready">Sẵn sàng nhận</button>
+                        <button type="button" class="tab-inactive" data-status="completed">Hoàn tất</button>
                         <button type="button" class="tab-inactive" data-status="all">Tất cả</button>
                     </div>
 
@@ -100,8 +103,18 @@
         <div class="reject-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
             <h3 id="rejectModalTitle">Từ chối đơn hàng</h3>
             <p id="rejectModalOrderInfo"></p>
-            <label for="rejectReasonInput">Lý do từ chối (bắt buộc):</label>
-            <textarea id="rejectReasonInput" rows="3" placeholder="Ví dụ: Hết nguyên liệu, quá tải khung giờ..."></textarea>
+            <label for="rejectReasonSelect">Lý do từ chối (bắt buộc):</label>
+            <select id="rejectReasonSelect" required>
+                <option value="">Chọn lý do</option>
+                <option value="Hết nguyên liệu">Hết nguyên liệu</option>
+                <option value="Bếp quá tải, không kịp khung giờ">Bếp quá tải, không kịp khung giờ</option>
+                <option value="Món tạm ngưng phục vụ">Món tạm ngưng phục vụ</option>
+                <option value="Thông tin đơn hàng chưa hợp lệ">Thông tin đơn hàng chưa hợp lệ</option>
+                <option value="other">Lý do khác</option>
+            </select>
+            <label for="rejectReasonInput">Ghi chú thêm <span>(không bắt buộc)</span></label>
+            <textarea id="rejectReasonInput" rows="3" maxlength="150" placeholder="Thêm thông tin để khách dễ hiểu"></textarea>
+            <div class="reject-reason-meta"><small id="rejectReasonHint">Nếu chọn “Lý do khác”, vui lòng mô tả ngắn ở phần ghi chú.</small><small><span id="rejectReasonCount">0</span>/150</small></div>
             <p id="rejectReasonError" class="reject-error"></p>
             <div class="reject-modal-actions">
                 <button type="button" id="cancelRejectBtn" class="btn-secondary-outline">Hủy</button>
@@ -114,6 +127,7 @@
     <script src="../js/config/config.js"></script>
     <script src="../js/api/api.js"></script>
     <script src="../js/pages/kitchen/kitchen_orders.js"></script>
+    <script src="../js/pages/kitchen/kitchen_header.js"></script>
 </body>
 
 </html>

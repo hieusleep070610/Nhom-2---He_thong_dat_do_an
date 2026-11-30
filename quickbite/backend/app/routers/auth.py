@@ -13,6 +13,7 @@ from app.schemas.user import (
     UserLogin,
     UserResponse,
     UserRoleUpdate,
+    UserStatusUpdate,
 )
 from app.services import user_services
 
@@ -48,6 +49,8 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
         user = user_services.get_user_by_phone(db, account)
     if user is None or not verify_password(data.password, user.password):
         raise HTTPException(status_code=401, detail="Số điện thoại, email hoặc mật khẩu không đúng")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.")
     return _token_for(user)
 
 
@@ -62,6 +65,8 @@ def get_current_user(
     user = user_services.get_user_by_id(db, int(user_id)) if user_id else None
     if user is None:
         raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ")
+    if not user.is_active:
+        raise HTTPException(status_code=401, detail="Tài khoản đã bị khóa.")
     return user
 
 
@@ -99,6 +104,33 @@ def assign_user_role(
     if user is None or role is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản hoặc vai trò.")
     user.roles = [role]
+    db.commit()
+    db.refresh(user)
+    return _user_response(user)
+
+
+@router.patch("/users/{user_id}/status", response_model=UserResponse)
+def update_user_status(
+    user_id: int,
+    data: UserStatusUpdate,
+    admin=Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.query(User).filter(User.user_id == user_id).with_for_update().first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản.")
+    if user.user_id == admin.user_id and not data.is_active:
+        raise HTTPException(status_code=400, detail="Bạn không thể khóa tài khoản đang sử dụng.")
+
+    if not data.is_active and has_role(user, "admin"):
+        admin_role = db.query(Role).filter(Role.name == "admin").with_for_update().first()
+        active_admins = db.query(User).join(User.roles).filter(
+            Role.name == "admin", User.is_active.is_(True)
+        ).count()
+        if admin_role is not None and active_admins <= 1:
+            raise HTTPException(status_code=400, detail="Không thể khóa quản trị viên cuối cùng đang hoạt động.")
+
+    user.is_active = data.is_active
     db.commit()
     db.refresh(user)
     return _user_response(user)
