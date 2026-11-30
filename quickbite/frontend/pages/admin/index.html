@@ -19,6 +19,36 @@
       <article class="admin-section card"><h2>Doanh thu 7 ngày</h2><div id="dashboardRevenueChart" class="dashboard-chart" role="img" aria-label="Biểu đồ doanh thu 7 ngày"></div></article>
       <article class="admin-section card"><h2>Đơn hàng gần đây</h2><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Món</th><th>Tổng tiền</th><th>Trạng thái</th></tr></thead><tbody id="dashboardRecentOrders"></tbody></table></div></article>
     </section>
+    <section class="dashboard-columns">
+      <article class="admin-section card dashboard-chart-wide">
+        <div class="dashboard-chart-head">
+          <div>
+            <h2>Thống kê số suất bán ra</h2>
+            <p id="servingsSummaryText" class="admin-muted">Tổng hợp theo ngày hoặc tuần từ các đơn hàng hợp lệ.</p>
+          </div>
+          <form id="servingsFilterForm" class="dashboard-filter-form">
+            <label>
+              <span>Nhóm theo</span>
+              <select id="servingsGroupBy" name="group_by">
+                <option value="day" selected>Theo ngày</option>
+                <option value="week">Theo tuần</option>
+              </select>
+            </label>
+            <label>
+              <span>Từ ngày</span>
+              <input id="servingsDateFrom" name="date_from" type="date" />
+            </label>
+            <label>
+              <span>Đến ngày</span>
+              <input id="servingsDateTo" name="date_to" type="date" />
+            </label>
+            <button id="servingsFilterSubmit" class="btn btn-primary" type="submit">Áp dụng</button>
+            <button id="servingsFilterReset" class="btn btn-secondary" type="button">Đặt lại</button>
+          </form>
+        </div>
+        <div id="dashboardServingsChart" class="dashboard-chart" role="img" aria-label="Biểu đồ thống kê số suất bán ra"></div>
+      </article>
+    </section>
     <section class="dashboard-columns"><article class="admin-section card"><h2>Cảnh báo tồn kho</h2><div id="dashboardStockList" class="dashboard-stock-list"></div></article></section>
   </main></div>
   <script src="../../js/config/config.js"></script><script src="../../js/pages/admin/shell.js"></script><script src="../../js/pages/admin/ui.js"></script><script src="../../js/pages/admin/dashboard.js"></script>
