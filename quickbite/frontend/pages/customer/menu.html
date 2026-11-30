@@ -38,7 +38,9 @@
   </header>
 
   <main class="fd-main">
-    <h1>Thực đơn hôm nay</h1>
+    <h1>Thực đơn theo ngày</h1>
+    <label class="menu-date-label" for="menu-date">Ngày nhận món</label>
+    <input id="menu-date" type="date" aria-label="Chọn ngày thực đơn">
     <p class="fd-crumb">Trang chủ / Thực đơn</p>
     <div class="menu-layout">
       <aside class="menu-filter">
@@ -54,6 +56,7 @@
         <div class="menu-tools">
           <label class="menu-find">
             <input id="menu-search" type="search" placeholder="Tìm món bạn yêu thích..." aria-label="Tìm món bạn yêu thích">
+            <div id="menu-suggestions" class="menu-suggestions" role="listbox" hidden></div>
           </label>
           <label class="menu-sort">Sắp xếp:
             <select id="menu-sort">
@@ -65,13 +68,16 @@
         </div>
         <p class="menu-count" id="menu-count">Hiển thị 0 món ăn</p>
         <div class="menu-grid" id="menu-grid"></div>
+        <nav id="menu-pagination" class="menu-pagination" aria-label="Trang kết quả"></nav>
       </section>
     </div>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.7.9/dist/axios.min.js"></script>
   <script src="../../js/utils.js"></script>
-  <script src="../../js/layout.js"></script>
   <script src="../../js/config/config.js"></script>
+  <script src="../../js/api/api.js"></script>
+  <script src="../../js/layout.js"></script>
   <script src="../../js/pages/customer/cart-store.js"></script>
   <script src="../../js/pages/customer/menu.js"></script>
 </body>

@@ -4,6 +4,12 @@ const priceInput = document.getElementById("menu-price");
 let dishes = [];
 let loadError = false;
 let selectedCategory = "";
+let currentPage = 1;
+let totalPages = 1;
+let searchTimer;
+const dateInput = document.getElementById("menu-date");
+dateInput.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+grid.innerHTML = '<p class="cart-empty" role="status">Đang tải thực đơn…</p>';
 
 function dong(value) {
   return Number(value).toLocaleString("vi-VN") + "đ";
@@ -52,7 +58,8 @@ function render() {
       </a>
       <div class="menu-foot">
         <strong>${dong(dish.price)}</strong>
-        <button type="button" class="menu-add" data-add="${index}" aria-label="Thêm ${escapeHtml(dish.name)}">+</button>
+        <span class="menu-remaining">${dish.remaining_quantity <= 0 ? "Hết món" : `Còn ${Number(dish.remaining_quantity).toLocaleString("vi-VN")} suất`}</span>
+        <button type="button" class="menu-add" data-add="${index}" aria-label="Thêm ${escapeHtml(dish.name)}" ${dish.remaining_quantity <= 0 ? "disabled" : ""}>+</button>
       </div>
     </article>`).join("");
   grid.querySelectorAll(".dish-photo").forEach((image) => {
@@ -81,11 +88,20 @@ function render() {
       showToast(`Đã thêm ${dish.name} vào giỏ hàng`);
     });
   });
+  const pagination = document.getElementById("menu-pagination");
+  pagination.innerHTML = totalPages > 1 ? `<button type="button" data-page="${currentPage - 1}" ${currentPage <= 1 ? "disabled" : ""}>Trước</button><span>Trang ${currentPage}/${totalPages}</span><button type="button" data-page="${currentPage + 1}" ${currentPage >= totalPages ? "disabled" : ""}>Sau</button>` : "";
+  pagination.querySelectorAll("[data-page]").forEach(button => button.addEventListener("click", () => { currentPage = Number(button.dataset.page); loadDishes(); }));
 }
 
 priceInput.addEventListener("input", render);
-document.getElementById("menu-search").addEventListener("input", render);
+document.getElementById("menu-search").addEventListener("input", () => { currentPage = 1; clearTimeout(searchTimer); searchTimer = setTimeout(loadSearch, 250); loadSuggestions(); });
+document.getElementById("menu-search").addEventListener("keydown", event => {
+  if (event.key !== "Enter" || !event.currentTarget.value.trim()) return;
+  const params = new URLSearchParams({q:event.currentTarget.value.trim(), menu_date:dateInput.value});
+  location.href = `search-results.html?${params.toString()}`;
+});
 document.getElementById("menu-sort").addEventListener("change", render);
+dateInput.addEventListener("change", () => { currentPage = 1; loadDishes(); });
 
 document.getElementById("menu-clear").addEventListener("click", () => {
   priceInput.value = "100000";
@@ -93,12 +109,15 @@ document.getElementById("menu-clear").addEventListener("click", () => {
   document.querySelectorAll("[data-menu-category]").forEach((input) => { input.checked = !input.value; });
   document.getElementById("menu-search").value = "";
   document.getElementById("menu-sort").value = "popular";
-  render();
+  currentPage = 1; render();
 });
 
 async function loadDishes() {
+  loadError = false;
+  grid.innerHTML = '<p class="cart-empty" role="status">Đang tải thực đơn…</p>';
   try {
-    const rows = await api.get("/menu/dishes");
+    const result = await api.get(`/menu/daily-menu?menu_date=${encodeURIComponent(dateInput.value)}`);
+    const rows = result?.items;
     if (!Array.isArray(rows)) throw new Error("Dữ liệu thực đơn không hợp lệ");
     dishes = rows.map((dish, index) => ({
       id: Number(dish.id),
@@ -108,6 +127,7 @@ async function loadDishes() {
       image_url: dish.image_url || "",
       category_id: dish.category_id,
       sold_count: Number(dish.sold_count || 0),
+      remaining_quantity: Number(dish.remaining_quantity || 0),
       tone: TONES[index % TONES.length],
     })).filter((dish) => Number.isInteger(dish.id) && dish.id > 0);
   } catch (error) {
@@ -135,6 +155,41 @@ async function loadCategories() {
   } catch { /* Bộ lọc giá và tìm kiếm vẫn dùng được nếu API danh mục lỗi */ }
 }
 
-render();
+async function loadSearch() {
+  const query = document.getElementById("menu-search").value.trim();
+  if (!query) { dishes = await loadDailyItems(); render(); return; }
+  loadError = false;
+  grid.innerHTML = '<p class="cart-empty" role="status">Đang tìm món…</p>';
+  try {
+    const result = await api.get(`/dishes/search?q=${encodeURIComponent(query)}&page=${currentPage}&limit=12&menu_date=${encodeURIComponent(dateInput.value)}`);
+    dishes = (result.data || []).map((dish, index) => ({id:Number(dish.id),name:dish.name,desc:dish.description||"Món trong thực đơn",price:Number(dish.price)||0,image_url:dish.image_url||"",category_id:dish.category_id,sold_count:0,remaining_quantity:Number(dish.remaining_quantity||0),tone:TONES[index%TONES.length]}));
+    totalPages = result.total_pages || 1;
+  } catch { loadError = true; }
+  render();
+}
+
+async function loadDailyItems() {
+  const result = await api.get(`/menu/daily-menu?menu_date=${encodeURIComponent(dateInput.value)}`);
+  return (result?.items || []).map((dish, index) => ({id:Number(dish.id),name:dish.name,desc:dish.description||"Món trong thực đơn",price:Number(dish.price)||0,image_url:dish.image_url||"",category_id:dish.category_id,sold_count:Number(dish.sold_count||0),remaining_quantity:Number(dish.remaining_quantity||0),tone:TONES[index%TONES.length]}));
+}
+
+let suggestionTimer;
+async function loadSuggestions() {
+  clearTimeout(suggestionTimer);
+  const field = document.getElementById("menu-search");
+  const box = document.getElementById("menu-suggestions");
+  const q = field.value.trim();
+  if (!q) { box.hidden = true; return; }
+  suggestionTimer = setTimeout(async () => {
+    try {
+      const result = await api.get(`/dishes/search?q=${encodeURIComponent(q)}&limit=5&menu_date=${encodeURIComponent(dateInput.value)}`);
+      const entries = result.data || [];
+      box.innerHTML = entries.map(dish => `<button type="button" role="option" data-suggestion="${escapeHtml(dish.name)}">${escapeHtml(dish.name)} · ${dong(dish.price)}</button>`).join("");
+      box.hidden = !entries.length;
+      box.querySelectorAll("[data-suggestion]").forEach(button => button.addEventListener("click", () => { field.value = button.dataset.suggestion; box.hidden = true; currentPage=1; loadSearch(); }));
+    } catch { box.hidden = true; }
+  }, 150);
+}
+
 loadDishes();
 loadCategories();

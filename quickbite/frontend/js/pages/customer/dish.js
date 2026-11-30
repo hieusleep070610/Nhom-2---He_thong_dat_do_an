@@ -123,12 +123,8 @@ async function loadDish() {
 
   try {
     const raw = await api.get("/menu/dishes");
-    const rows = Array.isArray(raw) ? raw : raw?.data;
-    const found = Array.isArray(rows)
-      ? rows.find((dish) => Number(dish.id ?? dish.dish_id) === id && dish.is_available !== false)
-      : null;
-
-    if (!found) throw new Error("Không tìm thấy món hoặc món đã ngừng bán.");
+    const found = await api.get(`/menu/dishes/${id}`);
+    if (!found || Number(found.id) !== id) throw new Error("Không tìm thấy món hoặc món đã ngừng bán.");
 
     selectedDish = {
       id: Number(found.id ?? found.dish_id),
@@ -138,11 +134,17 @@ async function loadDish() {
       image_url: found.image_url || "",
       sold_count: Number(found.sold_count || 0),
       toppings: Array.isArray(found.toppings) ? found.toppings : [],
+      ingredients: Array.isArray(found.ingredients) ? found.ingredients : [],
+      allergens: Array.isArray(found.allergens) ? found.allergens : [],
     };
 
     if (titleEl) titleEl.textContent = selectedDish.name;
     if (crumbEl) crumbEl.textContent = `Trang chủ / Thực đơn / ${selectedDish.name}`;
     if (descEl) descEl.textContent = selectedDish.description;
+    const ingredientsEl = document.getElementById("dish-ingredients");
+    if (ingredientsEl) ingredientsEl.innerHTML = selectedDish.ingredients.length ? selectedDish.ingredients.map(item => `<li>${escapeHtml(item.name)}${item.quantity ? ` · ${Number(item.quantity).toLocaleString("vi-VN")} ${escapeHtml(item.unit)}` : ""}</li>`).join("") : "<li>Chưa có dữ liệu thành phần.</li>";
+    const allergensEl = document.getElementById("dish-allergens");
+    if (allergensEl) allergensEl.textContent = selectedDish.allergens.length ? `Chất gây dị ứng: ${selectedDish.allergens.join(", ")}` : "Chưa ghi nhận chất gây dị ứng.";
     const toppingRoot = document.getElementById("dish-topping-options");
     if (toppingRoot) {
       toppingRoot.innerHTML = selectedDish.toppings.length ? selectedDish.toppings.map((item, index) => `<label class="fd-topping"><input type="checkbox" value="${escapeHtml(item.name)}" data-price="${Number(item.price) || 0}"><span>${escapeHtml(item.name)}${Number(item.price) ? ` · +${money(item.price)}` : ""}</span></label>`).join("") : '<p class="ck-hint">Món này chưa có topping tùy chọn.</p>';

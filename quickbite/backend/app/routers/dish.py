@@ -63,6 +63,7 @@ def search_dishes(
     limit: int | None = None,
     page_size: int | None = None,
     strict_empty: bool = False,
+    menu_date: date | None = None,
     db: Session = Depends(get_db),
 ):
     raw_keyword = q if q is not None else keyword if keyword is not None else name or ""
@@ -75,20 +76,20 @@ def search_dishes(
     limit_num = limit if limit is not None else page_size if page_size is not None else 6
     limit_num = min(50, max(1, limit_num))
 
-    dishes = db.query(Dish).filter(Dish.is_available.is_(True)).order_by(Dish.id).all()
-    normalized_keyword = _normalize_name(clean_keyword)
-    words = normalized_keyword.split()
-    if words:
-        dishes = [
-            dish for dish in dishes
-            if normalized_keyword in _normalize_name(dish.name)
-            or all(word in _normalize_name(dish.name) for word in words)
-        ]
-
-    total_items = len(dishes)
+    query = db.query(Dish).filter(Dish.is_available.is_(True))
+    if menu_date is not None:
+        query = query.join(DailyMenu, DailyMenu.dish_id == Dish.id).filter(DailyMenu.menu_date == menu_date).distinct()
+    if clean_keyword:
+        # Escape SQL LIKE metacharacters so user input is treated literally.
+        escaped = clean_keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.filter(Dish.name.ilike(f"%{escaped}%", escape="\\"))
+    total_items = query.count()
     total_pages = math.ceil(total_items / limit_num) if total_items else 0
     start = (page_num - 1) * limit_num
-    page_items = dishes[start:start + limit_num]
+    page_items = query.order_by(Dish.id).offset(start).limit(limit_num).all()
+    page_remaining = {}
+    if menu_date is not None and page_items:
+        page_remaining = {row["dish_id"]: row for row in get_remaining_by_date(db, menu_date, dish_ids={dish.id for dish in page_items})}
     if empty_keyword:
         message = "Từ khóa tìm kiếm rỗng. Hệ thống trả về toàn bộ danh sách món ăn có phân trang."
     elif total_items:
@@ -123,6 +124,8 @@ def search_dishes(
                 "image_url": dish.image_url,
                 "category_id": dish.category_id,
                 "category_name": dish.category.name if dish.category else None,
+                "remaining_quantity": page_remaining.get(dish.id, {}).get("remaining_quantity"),
+                "is_sold_out": page_remaining.get(dish.id, {}).get("remaining_quantity") == 0 if menu_date is not None else False,
             }
             for dish in page_items
         ],
@@ -151,6 +154,46 @@ def get_dishes(db: Session = Depends(get_db)):
         "sold_count": int(sold_count or 0),
         "toppings": toppings_by_dish.get(dish.id, []),
     } for dish, sold_count in rows]
+
+
+@router.get("/dishes/{dish_id}")
+def get_dish_detail(dish_id: int, db: Session = Depends(get_db)):
+    from app.models.ingredient import DishIngredient, Ingredient
+    dish = db.query(Dish).filter(Dish.id == dish_id, Dish.is_available.is_(True)).first()
+    if not dish:
+        raise HTTPException(status_code=404, detail="Không tìm thấy món ăn hoặc món đã ngừng bán.")
+    recipe = (db.query(DishIngredient, Ingredient)
+              .join(Ingredient, Ingredient.Ingredient_ID == DishIngredient.Ingredient_ID)
+              .filter(DishIngredient.Dish_ID == dish_id, Ingredient.is_active.is_(True))
+              .order_by(Ingredient.Ingredient_Name).all())
+    topping_rows = db.query(DishTopping).filter(DishTopping.dish_id == dish_id).order_by(DishTopping.id).all()
+    return {
+        "id": dish.id, "name": dish.name, "price": dish.price,
+        "description": dish.description, "image_url": dish.image_url,
+        "category_id": dish.category_id, "category_name": dish.category.name if dish.category else None,
+        "ingredients": [{"name": ingredient.Ingredient_Name, "quantity": float(link.Quantity), "unit": ingredient.Unit}
+                        for link, ingredient in recipe],
+        "allergens": sorted({tag.strip() for _, ingredient in recipe for tag in (ingredient.allergens or "").split(",") if tag.strip()}),
+        "toppings": [{"name": row.name, "price": row.price} for row in topping_rows],
+    }
+
+
+@router.get("/daily-menu")
+def get_customer_daily_menu(menu_date: date, db: Session = Depends(get_db)):
+    remaining = get_remaining_by_date(db, menu_date)
+    ids = [row["dish_id"] for row in remaining if row["is_available"]]
+    if not ids:
+        return {"menu_date": menu_date, "items": []}
+    dishes = {row.id: row for row in db.query(Dish).filter(Dish.id.in_(ids)).all()}
+    return {"menu_date": menu_date, "items": [
+        {"id": dishes[row["dish_id"]].id, "name": dishes[row["dish_id"]].name,
+         "price": dishes[row["dish_id"]].price, "description": dishes[row["dish_id"]].description,
+         "image_url": dishes[row["dish_id"]].image_url, "category_id": dishes[row["dish_id"]].category_id,
+         "category_name": dishes[row["dish_id"]].category.name if dishes[row["dish_id"]].category else None,
+         "sold_count": row["ordered_quantity"], "remaining_quantity": row["remaining_quantity"],
+         "is_sold_out": row["remaining_quantity"] <= 0}
+        for row in remaining if row["dish_id"] in dishes
+    ]}
 
 
 @router.put("/dishes/{dish_id}/toppings")

@@ -18,6 +18,7 @@ def _output(row: Ingredient) -> dict:
         "stock_quantity": row.stock_quantity,
         "min_stock": row.min_stock,
         "is_active": row.is_active,
+        "allergens": [value.strip() for value in (row.allergens or "").split(",") if value.strip()],
         "is_low": row.stock_quantity is None or row.stock_quantity <= row.min_stock,
     }
 
@@ -33,6 +34,7 @@ def create_ingredient(data: IngredientCreate, _admin=Depends(get_current_admin),
     row = Ingredient(
         Ingredient_Name=data.name.strip(), Unit=data.unit.strip(),
         stock_quantity=data.stock_quantity, min_stock=data.min_stock, is_active=True,
+        allergens=",".join(data.allergens),
     )
     db.add(row)
     try:
@@ -58,6 +60,7 @@ def update_ingredient(
     row.Unit = data.unit.strip()
     row.stock_quantity = data.stock_quantity
     row.min_stock = data.min_stock
+    row.allergens = ",".join(data.allergens)
     try:
         db.commit()
         db.refresh(row)
