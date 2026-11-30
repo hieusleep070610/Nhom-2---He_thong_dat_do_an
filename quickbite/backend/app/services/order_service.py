@@ -1,13 +1,18 @@
+from datetime import date
+
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
 from app.models.order import Order
 from app.models.order_status_history import OrderStatusHistory
 from app.models.pickup_slot import PickupSlot
-from app.core.exceptions import BadRequestException, ConflictException, NotFoundException
-from app.services.refund_service import refund_paid_order
+from app.services.ingredient_stock_service import (
+    deduct_order_ingredient_stock,
+    restore_order_ingredient_stock,
+)
 from app.services.pickup_slot_quota_service import release_order_slot_servings
-from app.services.ingredient_stock_service import restore_order_ingredient_stock
-from datetime import date
+from app.services.refund_service import refund_paid_order
+
 ORDER_STATUS_TRANSITIONS: dict[str, list[str]] = {
     "pending": ["confirmed", "cancelled"],
     "confirmed": ["preparing", "cancelled"],
@@ -72,6 +77,9 @@ def update_order_status(
                 code="INVALID_ORDER_STATE",
             )
 
+        if old_status == "pending" and new_status == "confirmed":
+            deduct_order_ingredient_stock(db, order_id)
+
         if new_status == "cancelled":
             release_order_slot_servings(db, order)
             restore_order_ingredient_stock(db, order_id)
@@ -96,6 +104,7 @@ def update_order_status(
     except Exception:
         db.rollback()
         raise
+
 
 def list_my_orders(
     db: Session,
@@ -152,6 +161,7 @@ def get_my_order_detail(
         )
 
     return order
+
 
 def list_filtered_orders(
     db: Session,

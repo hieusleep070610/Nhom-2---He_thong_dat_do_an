@@ -19,6 +19,7 @@ from app.routers import (
     notifications,
     orders,
     recipes,
+    reports,
     users,
     wallet,
 )
@@ -61,6 +62,7 @@ app.include_router(ingredients.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
+app.include_router(reports.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(orders.router, prefix="/api")
 app.include_router(wallet.router_wallet, prefix="/api", tags=["Wallet"])

@@ -1,6 +1,7 @@
-
 const linesEl = document.getElementById("cart-lines");
 const countEl = document.getElementById("cart-count");
+
+const SHIP_FEE = 15000; // phí giao hàng cố định khi giỏ có món
 
 function dong(value) {
   return Number(value).toLocaleString("vi-VN") + "đ";
@@ -14,10 +15,12 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
+// Dòng mô tả dưới tên món: "Size lớn · Thêm giò heo · ghi chú"
 function optionText(item) {
   const parts = [];
-  if (item.size) parts.push(`Size ${{small:"nhỏ",medium:"vừa",large:"lớn"}[item.size] || item.size.toLowerCase()}`);
-  if (item.toppings?.length) parts.push(`Topping: ${item.toppings.join(", ")}`);
+  if (item.size) parts.push(`Size ${{ small: "nhỏ", medium: "vừa", large: "lớn" }[item.size] || item.size.toLowerCase()}`);
+  (item.toppings || []).forEach((name) => parts.push(`Thêm ${name.toLowerCase()}`));
+  if (item.note) parts.push(item.note);
   return parts.join(" · ");
 }
 
@@ -61,7 +64,7 @@ function renderCart() {
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
-  const ship = 0;
+  const ship = cart.length ? SHIP_FEE : 0;
   document.getElementById("cart-subtotal").textContent = dong(subtotal);
   document.getElementById("cart-ship").textContent = dong(ship);
   document.getElementById("cart-off").textContent = "- 0đ";
