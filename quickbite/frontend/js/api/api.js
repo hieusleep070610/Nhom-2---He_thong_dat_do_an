@@ -67,9 +67,19 @@ const api = {
   get: (path, params) => http.get(path, { params }).then((res) => unwrap(res.data)),
   post: (path, body, config = {}) => http.post(path, body, config).then((res) => unwrap(res.data)),
   put: (path, body) => http.put(path, body).then((res) => unwrap(res.data)),
+  patch: (path, body) => http.patch(path, body).then((res) => unwrap(res.data)),
   delete: (path) => http.delete(path).then((res) => unwrap(res.data)),
 };
 
 function unwrap(payload) {
   return payload && typeof payload === "object" && "statusCode" in payload ? payload.data : payload;
 }
+
+const dishPriceApi = {
+  updatePrice: (dishId, newPrice, reason = "") =>
+    api.patch(`/menu/dishes/${dishId}/price`, {
+      new_price: Number(newPrice),
+      reason: reason && reason.trim() ? reason.trim() : null,
+    }),
+  getPriceHistory: (dishId) => api.get(`/menu/dishes/${dishId}/price-history`),
+};

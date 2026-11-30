@@ -8,7 +8,20 @@ from app.core.config import settings
 from app.core.api_response import wrap_api_response
 from app.core.exceptions import setup_exception_handlers
 from app.database.db import init_db
-from app.routers import auth, categories, dish, health, ingredients, orders, recipes, users, wallet, kitchen_orders, notifications
+from app.routers import (
+    auth,
+    categories,
+    dish,
+    health,
+    ingredients,
+    inventory,
+    kitchen_orders,
+    notifications,
+    orders,
+    recipes,
+    users,
+    wallet,
+)
 
 
 @asynccontextmanager
@@ -36,8 +49,8 @@ async def api_response_envelope(request, call_next):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
 )
 
 app.include_router(health.router, prefix="/api")
@@ -45,6 +58,7 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(dish.router, prefix="/api")
 app.include_router(dish.search_router, prefix="/api")
 app.include_router(ingredients.router, prefix="/api")
+app.include_router(inventory.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(recipes.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
@@ -52,6 +66,7 @@ app.include_router(orders.router, prefix="/api")
 app.include_router(wallet.router_wallet, prefix="/api", tags=["Wallet"])
 app.include_router(kitchen_orders.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
+
 
 @app.get("/")
 def root():
