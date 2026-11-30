@@ -81,6 +81,12 @@ def get_current_kitchen_staff(user=Depends(get_current_user)):
     return user
 
 
+def get_current_kitchen(user=Depends(get_current_user)):
+    if not has_role(user, "kitchen"):
+        raise HTTPException(status_code=403, detail="Chỉ nhân viên bếp được thực hiện thao tác này.")
+    return user
+
+
 def get_current_customer(user=Depends(get_current_user)):
     if not has_role(user, "customer"):
         raise HTTPException(status_code=403, detail="Chức năng này chỉ dành cho khách hàng.")
