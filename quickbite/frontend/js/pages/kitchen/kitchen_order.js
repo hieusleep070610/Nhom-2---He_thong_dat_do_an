@@ -58,6 +58,16 @@
     let pendingRejectOrder = null;
     let busyOrderId = null;
 
+    // Ánh xạ mã khung giờ theo bảng pickup_slots
+    const PICKUP_SLOT_MAP = {
+        S1: { id: 1, start: "11:30", end: "12:00" },
+        S2: { id: 2, start: "12:00", end: "12:30" },
+    };
+
+    const PICKUP_SLOT_BY_ID = Object.fromEntries(
+        Object.entries(PICKUP_SLOT_MAP).map(([label, info]) => [info.id, { label, ...info }])
+    );
+
     const TIME_SLOTS = {
         morning: [6 * 60, 11 * 60],
         noon: [11 * 60, 14 * 60],
@@ -79,6 +89,15 @@
         confirmed: "status-confirmed",
         cancelled: "status-cancelled",
     };
+
+    function escapeHtml(val) {
+        return String(val ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
 
     function showFeedback(message, type = "success") {
         if (!feedbackBanner) return;
@@ -113,11 +132,78 @@
         return STATUS_LABELS[key] || status || "-";
     }
 
+    function getOrderItemCount(order) {
+        if (Array.isArray(order?.items) && order.items.length > 0) {
+            return order.items.reduce(
+                (sum, item) => sum + (Number(item.quantity ?? item.qty ?? 1) || 1),
+                0
+            );
+        }
+        return Number(order?.items_count ?? order?.total_items ?? 0);
+    }
+
+    function formatErrorDetail(data, statusCode) {
+        if (Array.isArray(data?.detail)) {
+            return data.detail
+                .map((item) => {
+                    const loc = Array.isArray(item.loc) ? item.loc.slice(1).join(".") : "";
+                    return loc ? `${loc}: ${item.msg}` : item.msg;
+                })
+                .filter(Boolean)
+                .join(" | ");
+        }
+        return data?.detail || data?.message || `Không thể cập nhật trạng thái (HTTP ${statusCode})`;
+    }
+
     function parseMinutes(val) {
         if (!val) return null;
         const match = String(val).match(/(\d{1,2}):(\d{2})/);
         if (!match) return null;
         return Number(match[1]) * 60 + Number(match[2]);
+    }
+
+    function resolveSlotInfo(order) {
+        const slotObj =
+            order?.pickup_slot && typeof order.pickup_slot === "object"
+                ? order.pickup_slot
+                : null;
+
+        const rawLabel = String(
+            slotObj?.label ||
+                order?.slot_label ||
+                order?.pickup_slot_label ||
+                ""
+        ).trim();
+
+        const slotId = Number(order?.pickup_slot_id ?? slotObj?.id);
+        const mapped =
+            PICKUP_SLOT_MAP[rawLabel] ||
+            (Number.isFinite(slotId) ? PICKUP_SLOT_BY_ID[slotId] : null);
+
+        const label = rawLabel || mapped?.label || "";
+        const startRaw = slotObj?.start_time || order?.start_time || mapped?.start || "";
+        const endRaw = slotObj?.end_time || order?.end_time || mapped?.end || "";
+        const start = startRaw ? String(startRaw).slice(0, 5) : "";
+        const end = endRaw ? String(endRaw).slice(0, 5) : "";
+
+        return { label, start, end };
+    }
+
+    function getPickupTimeText(order, fallback = "--:--") {
+        const { label, start, end } = resolveSlotInfo(order);
+        const range = start && end ? `${start} - ${end}` : start || "";
+
+        if (label && range) return `${label} (${range})`;
+        if (range) return range;
+        if (label) return label;
+
+        const direct = order?.pickup_time || order?.time_slot;
+        return direct ? String(direct).trim() : fallback;
+    }
+
+    function getOrderPickupMinutes(order) {
+        const { start } = resolveSlotInfo(order);
+        return parseMinutes(start || order?.pickup_time || order?.time_slot || "");
     }
 
     function extractDateOnly(val) {
@@ -128,14 +214,15 @@
 
     // Kiểm tra đơn sắp trễ: chưa hoàn thành/hủy và giờ nhận <= hiện tại + 15 phút (hoặc backend gắn cờ is_late)
     function isOrderLate(order) {
-        if (order.is_late === true) return true;
         const st = normalizeStatus(order.status);
         if (["ready", "completed", "cancelled"].includes(st)) return false;
 
         const orderDate = extractDateOnly(order.pickup_date || order.created_at || "");
         if (orderDate && orderDate !== getLocalTodayStr()) return false;
 
-        const pickupMins = parseMinutes(order.slot_label || order.pickup_time || "");
+        if (order.is_late === true) return true;
+
+        const pickupMins = getOrderPickupMinutes(order);
         if (pickupMins === null) return false;
 
         const now = new Date();
@@ -186,6 +273,7 @@
         const slotKey = pickupTimeSelect?.value || "";
         const kw = (searchInput?.value || "").trim().toLowerCase();
         const st = normalizeStatus(order.status);
+        const timeText = getPickupTimeText(order, "");
 
         // 1. Lọc theo trạng thái (ưu tiên dropdown nếu đang chọn cụ thể, nếu để "Tất cả trạng thái" thì lọc theo Tab)
         if (selectedStatus) {
@@ -198,7 +286,7 @@
 
         // 2. Lọc theo khung giờ
         if (slotKey) {
-            const mins = parseMinutes(order.slot_label || order.pickup_time || "");
+            const mins = getOrderPickupMinutes(order);
             const [start, end] = TIME_SLOTS[slotKey] || [0, 24 * 60];
             if (mins === null || mins < start || mins > end) return false;
         }
@@ -211,8 +299,7 @@
                 order.customer_name,
                 order.note,
                 formatStatus(order.status),
-                order.slot_label,
-                order.pickup_time,
+                timeText,
             ]
                 .filter(Boolean)
                 .join(" ")
@@ -227,8 +314,9 @@
         if (!rejectModal) return;
         pendingRejectOrder = order;
         const code = order.code || order.order_code || `#${order.id}`;
+        const timeText = getPickupTimeText(order);
         if (rejectModalOrderInfo) {
-            rejectModalOrderInfo.textContent = `Đơn hàng: ${code} • Giờ nhận: ${order.slot_label || order.pickup_time || "--:--"}`;
+            rejectModalOrderInfo.textContent = `Đơn hàng: ${code} • Giờ nhận: ${timeText}`;
         }
         if (rejectReasonInput) rejectReasonInput.value = "";
         if (rejectReasonError) rejectReasonError.textContent = "";
@@ -265,7 +353,7 @@
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                showFeedback(data.detail || data.message || `Không thể xử lý đơn (HTTP ${res.status}).`, "error");
+                showFeedback(formatErrorDetail(data, res.status), "error");
                 return;
             }
             closeRejectModal();
@@ -308,34 +396,34 @@
         queueList.innerHTML = orders
             .map((order, idx) => {
                 const code = order.code || order.order_code || `#${order.id}`;
-                const count = order.items_count ?? order.items?.length ?? 0;
-                const timeText = order.slot_label || order.pickup_time || "--:--";
+                const count = getOrderItemCount(order);
+                const timeText = getPickupTimeText(order);
                 const st = normalizeStatus(order.status);
                 const statusText = formatStatus(order.status);
                 const badgeClass = BADGE_CLASSES[st] || "";
                 const isBusy = busyOrderId === order.id;
 
-                const actionsHtml =
-                    st === "pending"
-                        ? `
+                const canDecide = st === "pending" || st === "confirmed";
+                const actionsHtml = canDecide
+                    ? `
                         <div class="queue-item-actions">
                             <button type="button" class="btn-accept" data-index="${idx}" ${isBusy ? "disabled" : ""}>Tiếp nhận</button>
                             <button type="button" class="btn-reject" data-index="${idx}" ${isBusy ? "disabled" : ""}>Từ chối</button>
                         </div>
                     `
-                        : "";
+                    : "";
 
                 const noteHtml = order.note
-                    ? `<div class="queue-item-note">Ghi chú: ${order.note}</div>`
+                    ? `<div class="queue-item-note">Ghi chú: ${escapeHtml(order.note)}</div>`
                     : "";
 
                 return `
-                    <div class="queue-item" data-index="${idx}" data-id="${order.id ?? ""}">
+                    <div class="queue-item" data-index="${idx}" data-id="${escapeHtml(order.id ?? "")}">
                         <div class="queue-item-left">
-                            <div class="item-title">${code} <span>• ${count} món</span></div>
+                            <div class="item-title">${escapeHtml(code)} <span>• ${count} món</span></div>
                             <div class="queue-item-meta">
-                                <span class="item-time">${timeText}</span>
-                                <span class="status-badge ${badgeClass}">${statusText}</span>
+                                <span class="item-time">${escapeHtml(timeText)}</span>
+                                <span class="status-badge ${badgeClass}">${escapeHtml(statusText)}</span>
                             </div>
                             ${noteHtml}
                         </div>
@@ -377,30 +465,42 @@
         if (!historyList) return;
         const completed = allDayOrders.filter((o) => normalizeStatus(o.status) === "completed");
         if (!completed.length) {
-            historyList.innerHTML = `<div class="empty-filter-state">Chưa có đơn hoàn thành trong ngày ${dateInput?.value || todayStr}.</div>`;
+            historyList.innerHTML = `<div class="empty-filter-state">Chưa có đơn hoàn thành trong ngày ${escapeHtml(dateInput?.value || todayStr)}.</div>`;
             return;
         }
         historyList.innerHTML = completed
             .map((o) => {
                 const code = o.code || o.order_code || `#${o.id}`;
-                const count = o.items_count ?? o.items?.length ?? 0;
-                const timeText = o.slot_label || o.pickup_time || "";
+                const count = getOrderItemCount(o);
+                const timeText = getPickupTimeText(o, "");
                 return `
                     <div class="queue-item">
-                        <div class="item-title">${code} <span>• ${count} món</span></div>
-                        <div class="item-time">${timeText} • Hoàn thành</div>
+                        <div class="item-title">${escapeHtml(code)} <span>• ${count} món</span></div>
+                        <div class="item-time">${escapeHtml(timeText)}${timeText ? " • " : ""}Hoàn thành</div>
                     </div>
                 `;
             })
             .join("");
     }
 
+    function syncDetailActionButtons(statusRaw) {
+        const st = normalizeStatus(statusRaw);
+        if (startPrepBtn) {
+            startPrepBtn.disabled = !["pending", "confirmed"].includes(st);
+        }
+        if (markReadyBtn) {
+            markReadyBtn.disabled = !["pending", "confirmed", "preparing"].includes(st);
+        }
+    }
+
     function renderDetailView(order) {
         selectedOrderId = order.id ?? null;
         if (detailOrderCode) detailOrderCode.textContent = order.code || order.order_code || `#${order.id || "-"}`;
-        if (detailPickupTime) detailPickupTime.textContent = order.slot_label || order.pickup_time || "-";
+        if (detailPickupTime) detailPickupTime.textContent = getPickupTimeText(order, "-");
         if (detailKitchenNote) detailKitchenNote.textContent = order.note || order.kitchen_note || "Không có ghi chú";
         if (detailOrderStatus) detailOrderStatus.textContent = formatStatus(order.status);
+
+        syncDetailActionButtons(order.status);
 
         const items = Array.isArray(order.items) ? order.items : [];
         if (!detailDishList) return;
@@ -412,75 +512,67 @@
 
         detailDishList.innerHTML = items
             .map((item) => {
-                const name = item.menu_item_name || item.name || item.title || "Món ăn";
+                const name = item.item_name || item.menu_item_name || item.name || item.title || "Món ăn";
+                const code = item.item_code ? ` (${item.item_code})` : "";
                 const qty = item.quantity ?? item.qty ?? 1;
-                const note = item.note || "Theo công thức";
+                const priceVal = Number(item.line_total ?? item.unit_price ?? 0);
+                const priceText = priceVal > 0 ? ` • ${priceVal.toLocaleString("vi-VN")}đ` : "";
+                const noteText = item.note ? ` • ${item.note}` : "";
                 return `
                     <div class="dish-item">
-                        <span class="dish-name">${name}</span>
-                        <span class="dish-meta">Số lượng: ${qty} • ${note}</span>
+                        <span class="dish-name">${escapeHtml(name)}${escapeHtml(code)}</span>
+                        <span class="dish-meta">SL: ${escapeHtml(qty)}${escapeHtml(priceText)}${escapeHtml(noteText)}</span>
                     </div>
                 `;
             })
             .join("");
     }
 
-    async function openOrderDetail(order) {
+    // Backend hiện không có GET /api/kitchen/orders/{id} hay GET /api/orders/{id} (trả 404), nên dùng thẳng dữ liệu đơn đã tải
+    function openOrderDetail(order) {
         renderDetailView(order);
         switchView("detailView");
-
-        if (!order?.id) return;
-        const endpoints = [
-            `${API_BASE}/kitchen/orders/${order.id}`,
-            `${API_BASE}/orders/${order.id}`,
-        ];
-
-        for (const url of endpoints) {
-            try {
-                const res = await fetch(url, { headers: getAuthHeaders() });
-                if (res.ok) {
-                    const data = await res.json();
-                    renderDetailView(data);
-                    return;
-                }
-            } catch {
-                // Thử endpoint tiếp theo
-            }
-        }
     }
 
     async function updateOrderStatus(newStatus) {
         if (!selectedOrderId) return;
-        const endpoints = [
-            `${API_BASE}/kitchen/orders/${selectedOrderId}/status`,
-            `${API_BASE}/orders/${selectedOrderId}/status`,
-        ];
+        clearFeedback();
 
-        for (const url of endpoints) {
-            try {
-                const res = await fetch(url, {
-                    method: "PATCH",
-                    headers: getAuthHeaders(),
-                    body: JSON.stringify({ status: newStatus }),
-                });
-                if (res.ok) {
-                    if (detailOrderStatus) detailOrderStatus.textContent = formatStatus(newStatus);
-                    await fetchOrdersByDate();
-                    return;
-                }
-                const errData = await res.json().catch(() => ({}));
-                alert(errData.detail || `Không thể cập nhật trạng thái (HTTP ${res.status})`);
+        const url = `${API_BASE}/orders/${selectedOrderId}/status`;
+        try {
+            const res = await fetch(url, {
+                method: "PATCH",
+                headers: getAuthHeaders(),
+                body: JSON.stringify({ new_status: newStatus }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                showFeedback(formatErrorDetail(data, res.status), "error");
                 return;
-            } catch {
-                // Thử endpoint tiếp theo
             }
+
+            const updatedStatus = data?.data?.order_status || newStatus;
+            if (detailOrderStatus) {
+                detailOrderStatus.textContent = formatStatus(updatedStatus);
+            }
+            syncDetailActionButtons(updatedStatus);
+            showFeedback(
+                data.message || `Đã cập nhật trạng thái đơn sang "${formatStatus(updatedStatus)}".`,
+                "success"
+            );
+            await fetchOrdersByDate();
+        } catch {
+            showFeedback("Lỗi kết nối tới máy chủ để cập nhật trạng thái.", "error");
         }
     }
 
     startPrepBtn?.addEventListener("click", () => updateOrderStatus("preparing"));
     markReadyBtn?.addEventListener("click", () => updateOrderStatus("ready"));
 
-    function applyFilterAndRender() {
+    function applyFilterAndRender(shouldSwitchToQueue = false) {
+        if (shouldSwitchToQueue) {
+            switchView("queueView");
+        }
         currentFilteredOrders = allDayOrders.filter(matchFilters);
         renderQueueList(currentFilteredOrders);
     }
@@ -512,13 +604,12 @@
                 const raw = await res.json();
                 const list = extractArray(raw);
                 if (list) {
-                    // Lọc chắc chắn theo ngày nếu backend trả dư ngày khác
                     allDayOrders = list.filter((o) => {
                         const d = extractDateOnly(o.pickup_date || o.scheduled_date || o.created_at || "");
                         return !d || d === pickupDate;
                     });
                     updateStatsCards(allDayOrders);
-                    applyFilterAndRender();
+                    applyFilterAndRender(false);
                     renderHistoryFromCache();
                     return;
                 }
@@ -549,17 +640,18 @@
     tabs.forEach((tab) => {
         tab.addEventListener("click", () => {
             setActiveTab(tab);
-            // Đưa dropdown trạng thái về "Tất cả trạng thái" để không xung đột với tab
             if (statusSelect) statusSelect.value = "";
-            applyFilterAndRender();
+            applyFilterAndRender(true);
         });
     });
 
-    dateInput?.addEventListener("change", fetchOrdersByDate);
+    dateInput?.addEventListener("change", () => {
+        switchView("queueView");
+        fetchOrdersByDate();
+    });
 
     statusSelect?.addEventListener("change", () => {
         const val = statusSelect.value;
-        // Nếu người dùng chọn trạng thái cụ thể ở dropdown, bỏ highlight tab để tránh hiểu nhầm
         if (val) {
             tabs.forEach((t) => {
                 t.classList.remove("tab-active");
@@ -568,20 +660,26 @@
         } else if (tabs[0]) {
             setActiveTab(tabs[0]);
         }
-        applyFilterAndRender();
+        applyFilterAndRender(true);
     });
 
-    pickupTimeSelect?.addEventListener("change", applyFilterAndRender);
-    searchInput?.addEventListener("input", applyFilterAndRender);
+    pickupTimeSelect?.addEventListener("change", () => applyFilterAndRender(true));
+    searchInput?.addEventListener("input", () => applyFilterAndRender(true));
 
     resetBtn?.addEventListener("click", () => {
+        const prevDate = dateInput?.value || todayStr;
         if (dateInput) dateInput.value = todayStr;
         if (statusSelect) statusSelect.value = "";
         if (pickupTimeSelect) pickupTimeSelect.value = "";
         if (searchInput) searchInput.value = "";
         if (tabs[0]) setActiveTab(tabs[0]);
         clearFeedback();
-        fetchOrdersByDate();
+        switchView("queueView");
+        if (prevDate !== todayStr) {
+            fetchOrdersByDate();
+        } else {
+            applyFilterAndRender(false);
+        }
     });
 
     // Chạy lần đầu khi mở trang
