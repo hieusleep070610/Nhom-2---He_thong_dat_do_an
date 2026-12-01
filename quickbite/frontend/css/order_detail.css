@@ -484,3 +484,12 @@ body {
     padding: 20px 16px;
   }
 }
+
+@media (max-width: 520px) {
+  .app-container { min-width: 0; }
+  .main-context { min-width: 0; padding: 16px 12px; }
+  .panel, .detail-panel { min-width: 0; padding: 14px; }
+  .panel-actions { flex-wrap: wrap; }
+  .panel-actions button { flex: 1 1 140px; min-height: 42px; }
+  .order-detail-grid, .detail-grid { grid-template-columns: minmax(0, 1fr); }
+}

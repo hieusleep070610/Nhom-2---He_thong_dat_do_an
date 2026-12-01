@@ -511,3 +511,16 @@ a {
 .tracking-card.is-cancelled .progress-step span {
   color: #9ca3af;
 }
+
+@media (max-width: 520px) {
+  .main-context { min-width: 0; padding: 16px 12px; }
+  .today-orders-section { padding: 12px; }
+  .orders-table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .orders-table { min-width: 620px; }
+  .tracking-card { min-height: 0; padding: 28px 10px 38px; overflow: hidden; }
+  .progress-container { width: 100%; }
+  .progress-step { width: 28px; }
+  .progress-step span { width: 62px; white-space: normal; line-height: 1.15; }
+  .progress-line { left: 14px; right: 14px; }
+  .delivery-detail { align-items: flex-start; flex-direction: column; gap: 4px; }
+}

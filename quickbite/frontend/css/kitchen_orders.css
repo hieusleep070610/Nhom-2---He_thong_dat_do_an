@@ -714,3 +714,17 @@ body {
   .history-order-main { align-items: flex-start; flex-direction: column; }
   .kitchen-detail-footer { justify-content: flex-start; flex-wrap: wrap; }
 }
+
+@media (max-width: 480px) {
+  .topbar { align-items: stretch; }
+  .topbar .brand { padding-right: 12px; padding-left: 12px; }
+  .topbar-right { align-items: stretch; padding-right: 12px; padding-left: 12px; }
+  .search-input-top, .topbar-right button, .topbar-right select { width: 100%; min-height: 42px; }
+  .topbar-nav, .topbar > .topbar-nav { padding-right: 10px; padding-left: 10px; }
+  .queue-tabs { gap: 10px; }
+  .queue-tabs button, .queue-tabs a { flex: none; min-height: 40px; }
+  .kitchen-detail-meta { grid-template-columns: minmax(0, 1fr); }
+  .queue-item, .queue-detail, .kitchen-detail-card { min-width: 0; }
+  .queue-item-actions > button, .kitchen-detail-footer > button { min-height: 42px; flex: 1 1 140px; }
+  .history-events li { grid-template-columns: minmax(0, 1fr); }
+}

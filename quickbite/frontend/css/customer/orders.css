@@ -443,3 +443,18 @@
 .order-detail-total strong {
   color: #ea580c;
 }
+
+@media (max-width: 520px) {
+  .orders-page { padding: 18px 12px 32px; }
+  .order-card { padding: 13px; }
+  .order-card__meta { gap: 7px 12px; }
+  .order-detail-cancel { align-items: stretch; }
+  .order-modal-backdrop { padding: 8px; }
+  .order-modal { max-height: calc(100dvh - 16px); border-radius: 12px; }
+  .order-modal-header, .order-modal-body { padding: 14px; }
+  .order-items-table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .detail-row { align-items: flex-start; }
+  .detail-row > :last-child { overflow-wrap: anywhere; text-align: right; }
+  .cancel-order-actions { flex-direction: column-reverse; }
+  .cancel-order-actions button { min-height: 44px; width: 100%; }
+}
