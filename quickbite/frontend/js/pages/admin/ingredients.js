@@ -137,7 +137,7 @@ function renderIngredients() {
     const itemStatus = getStockStatus(item);
     const badgeClass = itemStatus === "empty" ? "is-empty" : itemStatus === "low" ? "is-low" : "is-available";
     const badgeText = itemStatus === "empty" ? "Hết hàng" : itemStatus === "low" ? "Sắp hết" : "Đủ hàng";
-    return `<tr><td><strong>${safeText(item.name)}</strong><small class="admin-subcell">NL-${String(item.id).padStart(3, "0")}</small></td><td>${safeText(item.unit)}</td><td>${stock.toLocaleString("vi-VN")}</td><td>${minimum.toLocaleString("vi-VN")}</td><td><span class="stock-badge ${badgeClass}">${badgeText}</span></td><td><div class="action-group">${AdminUI.button({ label: "Nhập kho", attributes: `data-stock-action="in" data-id="${item.id}"` })}${AdminUI.button({ label: "Điều chỉnh", attributes: `data-stock-action="adjust" data-id="${item.id}"` })}${AdminUI.button({ label: "Lịch sử", attributes: `data-stock-action="history" data-id="${item.id}"` })}${AdminUI.button({ label: "Sửa", variant: "edit", attributes: `data-action="edit" data-id="${item.id}"` })}${AdminUI.button({ label: "Xóa", variant: "danger", attributes: `data-action="delete" data-id="${item.id}"` })}</div></td></tr>`;
+    return `<tr><td><strong>${safeText(item.name)}</strong><small class="admin-subcell">NL-${String(item.id).padStart(3, "0")}</small></td><td>${safeText(item.unit)}</td><td>${stock.toLocaleString("vi-VN")}</td><td>${minimum.toLocaleString("vi-VN")}</td><td><span class="stock-badge ${badgeClass}">${badgeText}</span></td><td><div class="action-group">${AdminUI.button({ label: "Nhập kho", attributes: `data-stock-action="in" data-id="${item.id}"` })}${AdminUI.button({ label: "Lịch sử", attributes: `data-stock-action="history" data-id="${item.id}"` })}${AdminUI.button({ label: "Sửa", variant: "edit", attributes: `data-action="edit" data-id="${item.id}"` })}${AdminUI.button({ label: "Xóa", variant: "danger", attributes: `data-action="delete" data-id="${item.id}"` })}</div></td></tr>`;
   });
 
   document.getElementById("ingredientTable").innerHTML = AdminUI.table({
@@ -323,15 +323,6 @@ document.addEventListener("click", async (event) => {
       });
       return;
     }
-
-    AdminUI.open({
-      title: "Điều chỉnh kho · Cần phê duyệt",
-      subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${currentStock.toLocaleString("vi-VN")} ${safeText(item.unit)}`,
-      content: `<div class="admin-modal-note" role="status">API hiện chỉ hỗ trợ cập nhật tồn trực tiếp qua nút Sửa. Chưa có quy trình phê duyệt điều chỉnh nên thao tác này đang tạm khóa.</div>`,
-      primary: "Đóng",
-      primaryDisabled: true,
-    });
-    return;
   }
 
   const button = event.target.closest("[data-action]");
