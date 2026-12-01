@@ -22,7 +22,7 @@ from app.models.user import User
 from app.models.wallet import WalletModel, WalletTransactionModel
 from app.services.menu_availability_service import ensure_servings_available
 from app.services.pickup_slot_quota_service import reserve_slot_servings
-from app.services.delivery_service import quote_delivery
+from app.services.delivery_service import verify_delivery_quote
 from app.services.refund_service import payment_key
 
 _LOCAL_TIMEZONE = timezone(timedelta(hours=7))
@@ -41,6 +41,7 @@ def create_order(
     idempotency_key: str | None,
     delivery_address: str | None = None,
     delivery_instructions: str | None = None,
+    delivery_quote_token: str,
     delivery_latitude: float,
     delivery_longitude: float,
 ) -> dict:
@@ -69,9 +70,11 @@ def create_order(
     if idempotency_key and (prior := _find_idempotent_order(db, idempotency_key)):
         return _replay_or_conflict(prior, customer.user_id, request_hash)
 
-    delivery = quote_delivery(db, delivery_latitude, delivery_longitude, serving_count)
+    _validate_order_preflight(customer, pickup_date, payment_method, coupon_code)
+    delivery = verify_delivery_quote(db, delivery_quote_token, delivery_latitude,
+        delivery_longitude, serving_count, customer.user_id)
     effective_address = delivery["delivery_address"]
-    _validate_order_input(customer, pickup_date, effective_address, payment_method, coupon_code)
+    _validate_order_input(effective_address)
     phone = customer.phone.strip()
 
     try:
@@ -149,18 +152,13 @@ def create_order(
         raise
 
 
-def _validate_order_input(
-    customer: User,
-    pickup_date: date,
-    effective_address: str,
-    payment_method: str,
-    coupon_code: str | None,
-) -> None:
+def _validate_order_input(effective_address: str) -> None:
     if not effective_address:
         raise BadRequestException(
             message="Vui lòng nhập địa chỉ nhận hàng hoặc cập nhật địa chỉ trong trang cá nhân.",
             details={"code": "CUSTOMER_ADDRESS_REQUIRED"},
         )
+def _validate_order_preflight(customer: User, pickup_date: date, payment_method: str, coupon_code: str | None) -> None:
     phone = (customer.phone or "").strip()
     if not phone:
         raise BadRequestException(

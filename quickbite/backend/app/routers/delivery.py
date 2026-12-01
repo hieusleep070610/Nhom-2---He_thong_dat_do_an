@@ -54,4 +54,4 @@ def get_delivery_quote(
     _customer=Depends(get_current_customer),
     db: Session = Depends(get_db),
 ):
-    return quote_delivery(db, data.latitude, data.longitude, data.servings)
+    return quote_delivery(db, data.latitude, data.longitude, data.servings, _customer.user_id)

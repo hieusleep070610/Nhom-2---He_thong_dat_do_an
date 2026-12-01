@@ -14,6 +14,7 @@ from app.models.wallet import WalletModel, WalletTransactionModel
 from app.models.notification import OrderNotification
 from app.models.inventory_transaction import InventoryTransaction
 from app.models.store_setting import StoreSetting
+from app.models.delivery_geocoding import DeliveryGeocodeCache, DeliveryGeocodeRateLimit
 
 __all__ = [
     "Ingredient",
@@ -38,4 +39,6 @@ __all__ = [
     "OrderNotification",
     "InventoryTransaction",
     "StoreSetting",
+    "DeliveryGeocodeCache",
+    "DeliveryGeocodeRateLimit",
 ]

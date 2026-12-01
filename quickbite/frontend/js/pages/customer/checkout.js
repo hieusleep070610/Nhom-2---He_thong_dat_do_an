@@ -264,11 +264,12 @@ confirmButton.addEventListener("click", async () => {
     payment_method: paymentMethod,
     delivery_address: deliveryAddress,
     delivery_instructions: document.getElementById("checkout-delivery-instructions").value.trim() || null,
+    delivery_quote_token: state.deliveryQuote?.quote_token,
     delivery_latitude: state.deliveryPoint?.latitude,
     delivery_longitude: state.deliveryPoint?.longitude,
     note: document.getElementById("checkout-note").value.trim() || null,
   };
-  if (!state.deliveryPoint || !state.deliveryQuote) { showToast("Hãy ghim điểm giao hàng và chờ hệ thống tính phí trước khi đặt.", "error"); return; }
+  if (!state.deliveryPoint || !state.deliveryQuote?.quote_token) { showToast("Hãy ghim điểm giao hàng và chờ hệ thống tính phí trước khi đặt.", "error"); return; }
   confirmButton.disabled = true;
   const originalText = confirmButton.textContent;
   confirmButton.textContent = "Đang tạo đơn…";
@@ -283,6 +284,13 @@ confirmButton.addEventListener("click", async () => {
   } catch (error) {
     const details = error.data?.details;
     const code = details?.code;
+    if (code === "INVALID_DELIVERY_QUOTE") {
+      state.deliveryQuote = null;
+      renderSummary();
+      await refreshDeliveryQuote();
+      showToast("Báo giá giao hàng đã hết hạn. Hệ thống đã tính lại, vui lòng xác nhận đơn lần nữa.", "error");
+      return;
+    }
     if (code === "INSUFFICIENT_SERVINGS") {
       const unavailable = (details.dishes || []).filter((dish) => !dish.enough);
       const dishNames = unavailable.map((dish) => dish.dish_name).filter(Boolean);

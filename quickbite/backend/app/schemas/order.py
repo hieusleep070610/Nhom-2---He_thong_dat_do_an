@@ -20,6 +20,7 @@ class OrderCreate(BaseModel):
     payment_method: Literal["wallet", "cod"] = "wallet"
     delivery_address: str | None = Field(default=None, max_length=500)
     delivery_instructions: str | None = Field(default=None, max_length=255)
+    delivery_quote_token: str = Field(..., min_length=20, max_length=2048)
     delivery_latitude: float = Field(..., ge=-90, le=90)
     delivery_longitude: float = Field(..., ge=-180, le=180)
     note: str | None = Field(default=None, max_length=200)

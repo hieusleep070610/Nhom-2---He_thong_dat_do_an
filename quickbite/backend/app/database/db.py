@@ -18,6 +18,7 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     from app.services.role_service import seed_roles_and_assign_users
     from app.models.store_setting import StoreSetting
+    from app.models.delivery_geocoding import DeliveryGeocodeRateLimit
 
     with SessionLocal() as db:
         seed_roles_and_assign_users(db)
@@ -28,6 +29,9 @@ def init_db() -> None:
                 latitude=20.9869444,
                 longitude=105.7650000,
             ))
+            db.commit()
+        if db.query(DeliveryGeocodeRateLimit).filter(DeliveryGeocodeRateLimit.id == 1).first() is None:
+            db.add(DeliveryGeocodeRateLimit(id=1))
             db.commit()
 
 

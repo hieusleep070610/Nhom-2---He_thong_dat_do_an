@@ -92,6 +92,7 @@ def create_order_endpoint(
         payment_method=request.payment_method,
         delivery_address=request.delivery_address,
         delivery_instructions=request.delivery_instructions,
+        delivery_quote_token=request.delivery_quote_token,
         delivery_latitude=request.delivery_latitude,
         delivery_longitude=request.delivery_longitude,
         coupon_code=request.coupon_code,
