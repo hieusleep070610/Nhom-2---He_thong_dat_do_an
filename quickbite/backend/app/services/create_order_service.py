@@ -40,6 +40,7 @@ def create_order(
     coupon_code: str | None,
     idempotency_key: str | None,
     delivery_address: str | None = None,
+    delivery_instructions: str | None = None,
     delivery_latitude: float,
     delivery_longitude: float,
 ) -> dict:
@@ -59,18 +60,19 @@ def create_order(
         for (dish_id, toppings, size), quantity in sorted(topping_line_quantities.items())
     ]
     requested = _normalize_items(base_items)
-    effective_address = (delivery_address or "").strip() or (customer.address or "").strip()
+    serving_count = sum(quantity for _, quantity in requested)
+    clean_instructions = (delivery_instructions or "").strip() or None
     request_hash = _request_hash(
-        pickup_date, pickup_slot_id, requested, effective_address, note, payment_method, coupon_code,
-        order_lines, delivery_latitude, delivery_longitude,
+        pickup_date, pickup_slot_id, requested, "", note, payment_method, coupon_code,
+        order_lines, delivery_latitude, delivery_longitude, clean_instructions,
     )
     if idempotency_key and (prior := _find_idempotent_order(db, idempotency_key)):
         return _replay_or_conflict(prior, customer.user_id, request_hash)
 
+    delivery = quote_delivery(db, delivery_latitude, delivery_longitude, serving_count)
+    effective_address = delivery["delivery_address"]
     _validate_order_input(customer, pickup_date, effective_address, payment_method, coupon_code)
     phone = customer.phone.strip()
-    serving_count = sum(qty for _, qty in requested)
-    delivery = quote_delivery(db, delivery_latitude, delivery_longitude, serving_count)
 
     try:
         reserve_slot_servings(db, pickup_slot_id, pickup_date, serving_count)
@@ -90,6 +92,7 @@ def create_order(
             customer_name=customer.full_name,
             customer_phone=phone,
             delivery_address=effective_address,
+            delivery_instructions=clean_instructions,
             delivery_latitude=Decimal(str(delivery_latitude)),
             delivery_longitude=Decimal(str(delivery_longitude)),
             delivery_distance_km=Decimal(delivery["distance_km"]),
@@ -285,14 +288,14 @@ def _normalize_items(items: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return sorted(merged.items())
 
 
-def _request_hash(pickup_date, slot_id, items, delivery_address, note, payment_method, coupon_code, order_lines=None, delivery_latitude=None, delivery_longitude=None) -> str:
+def _request_hash(pickup_date, slot_id, items, delivery_address, note, payment_method, coupon_code, order_lines=None, delivery_latitude=None, delivery_longitude=None, delivery_instructions=None) -> str:
     payload = {
         "pickup_date": pickup_date.isoformat(),
         "pickup_slot_id": slot_id,
         "items": items,
-        "delivery_address": (delivery_address or "").strip(),
         "delivery_latitude": delivery_latitude,
         "delivery_longitude": delivery_longitude,
+        "delivery_instructions": (delivery_instructions or "").strip(),
         "note": (note or "").strip(),
         "payment_method": payment_method,
         "coupon_code": (coupon_code or "").strip().upper(),
@@ -421,6 +424,7 @@ def _order_response(order: Order, items: list[OrderItem], subtotal: Decimal) -> 
         "pickup_date": order.pickup_date,
         "pickup_slot_id": order.pickup_slot_id,
         "delivery_address": order.delivery_address,
+        "delivery_instructions": order.delivery_instructions,
         "delivery_distance_km": Decimal(order.delivery_distance_km or 0),
         "delivery_fee": Decimal(order.delivery_fee or 0),
         "items": [

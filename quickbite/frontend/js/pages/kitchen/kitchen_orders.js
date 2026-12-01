@@ -6,6 +6,7 @@ const state = {
   searchQuery: "",
   submittingOrderId: null,
   pendingCancelOrder: null,
+  expandedOrderIds: new Set(),
 };
 let feedbackTimeoutId = null;
 
@@ -175,6 +176,38 @@ function getItemCount(order) {
   return order.items.reduce((sum, item) => sum + Number(item?.quantity ?? 1), 0);
 }
 
+function renderOrderDetails(order) {
+  const items = Array.isArray(order.items) ? order.items : [];
+  const address = order.delivery_address || "Chưa có địa chỉ giao hàng";
+  const lat = order.delivery_latitude == null ? NaN : Number(order.delivery_latitude);
+  const lon = order.delivery_longitude == null ? NaN : Number(order.delivery_longitude);
+  const mapLink = Number.isFinite(lat) && Number.isFinite(lon)
+    ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lon}`)}" target="_blank" rel="noopener noreferrer">Mở bản đồ</a>`
+    : "";
+  const itemRows = items.length
+    ? items.map((item) => `<li><span>${escapeHtml(item.item_name || "Món ăn")} × ${escapeHtml(item.quantity)}</span><strong>${Number(item.line_total || 0).toLocaleString("vi-VN")}đ</strong></li>`).join("")
+    : "<li>Đơn chưa có món hàng.</li>";
+
+  return `
+    <div class="queue-item-details">
+      <div class="queue-detail-column">
+        <strong>Các món trong đơn</strong>
+        <ul class="queue-detail-items">${itemRows}</ul>
+      </div>
+      <div class="queue-detail-column">
+        <strong>Thông tin giao hàng</strong>
+        <p><span>Khách hàng:</span> ${escapeHtml(order.customer_name || "—")}</p>
+        <p><span>Số điện thoại:</span> ${escapeHtml(order.customer_phone || "—")}</p>
+        <p><span>Địa chỉ:</span> ${escapeHtml(address)} ${mapLink}</p>
+        ${order.delivery_instructions ? `<p><span>Chỉ dẫn giao hàng:</span> ${escapeHtml(order.delivery_instructions)}</p>` : ""}
+        <p><span>Khoảng cách:</span> ${Number(order.delivery_distance_km || 0).toLocaleString("vi-VN")} km</p>
+        <p><span>Phí giao hàng:</span> ${Number(order.delivery_fee || 0).toLocaleString("vi-VN")}đ</p>
+        <p><span>Thanh toán:</span> ${escapeHtml(order.payment_method || "—")} · ${escapeHtml(order.payment_status || "Chưa rõ")}</p>
+        <p><span>Tổng đơn:</span> <strong>${Number(order.total_amount || 0).toLocaleString("vi-VN")}đ</strong></p>
+      </div>
+    </div>`;
+}
+
 function renderOrders() {
   const sorted = sortOrdersByPickupTime(state.orders);
   updateStats(sorted);
@@ -212,6 +245,7 @@ function renderOrders() {
       const status = String(order.status || "").toLowerCase();
       const isPending = status === "pending";
       const isBusy = state.submittingOrderId === orderId;
+      const isExpanded = state.expandedOrderIds.has(Number(orderId));
       const nextStatus = status === "confirmed" ? "preparing" : status === "preparing" ? "ready" : null;
       const nextActionLabel = nextStatus === "preparing" ? "Bắt đầu chuẩn bị" : "Sẵn sàng nhận";
 
@@ -238,7 +272,8 @@ function renderOrders() {
       const cancelButton = ["pending", "confirmed"].includes(status)
         ? `<button type="button" class="btn-reject" data-action="cancel" data-order-id="${escapeHtml(orderId)}" ${isBusy ? "disabled" : ""}>Hủy đơn</button>`
         : "";
-      const actionsHtml = `${confirmButton}${nextStepButton}${cancelButton}`;
+      const detailsButton = `<button type="button" class="btn-details" data-action="details" data-order-id="${escapeHtml(orderId)}" aria-expanded="${isExpanded}">${isExpanded ? "Ẩn chi tiết" : "Chi tiết đơn"}</button>`;
+      const actionsHtml = `${detailsButton}${confirmButton}${nextStepButton}${cancelButton}`;
 
       return `
         <div class="queue-item" data-order-id="${escapeHtml(orderId)}">
@@ -255,6 +290,7 @@ function renderOrders() {
           <div class="queue-item-actions">
             ${actionsHtml}
           </div>
+          ${isExpanded ? renderOrderDetails(order) : ""}
         </div>
       `;
     })
@@ -386,6 +422,10 @@ function bindEvents() {
       submitOrderDecision(orderId, "status", btn.dataset.nextStatus);
     } else if (action === "cancel") {
       openCancelModal(order);
+    } else if (action === "details") {
+      if (state.expandedOrderIds.has(orderId)) state.expandedOrderIds.delete(orderId);
+      else state.expandedOrderIds.add(orderId);
+      renderOrders();
     }
   });
 

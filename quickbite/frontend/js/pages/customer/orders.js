@@ -317,6 +317,7 @@ function renderOrderDetail(detail) {
         <span>Địa chỉ giao hàng</span>
         <strong>${escapeHtml(detail.delivery_address || "—")}</strong>
       </div>
+      ${detail.delivery_instructions ? `<div class="detail-row"><span>Chỉ dẫn giao hàng</span><strong>${escapeHtml(detail.delivery_instructions)}</strong></div>` : ""}
       <div class="detail-row">
         <span>Thanh toán</span>
         <strong>${escapeHtml(paymentStatusLabel(detail.payment_status))}</strong>

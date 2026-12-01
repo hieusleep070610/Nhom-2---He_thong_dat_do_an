@@ -64,17 +64,22 @@
           </div>
 
           <label>
-            Địa chỉ nhận hàng
-            <textarea class="ck-input ck-address-input" id="checkout-address" rows="3" maxlength="500" placeholder="Nhập địa chỉ nhận hàng"></textarea>
+            Địa chỉ giao hàng theo ghim
+            <textarea class="ck-input ck-address-input" id="checkout-address" rows="3" maxlength="500" placeholder="Chọn vị trí trên bản đồ để xác định địa chỉ" readonly></textarea>
           </label>
 
           <div class="ck-address-actions">
             <button type="button" class="ck-address-save" id="btn-save-address">Lưu địa chỉ vào trang cá nhân</button>
-            <small id="checkout-address-status">Địa chỉ lưu trong hồ sơ sẽ được dùng nếu bạn để trống.</small>
+            <small id="checkout-address-status">Địa chỉ giao và phí vận chuyển được xác định theo vị trí ghim.</small>
           </div>
-          <p class="ck-hint">Chọn đúng vị trí khớp với địa chỉ nhận hàng ở trên.</p>
+          <label>
+            Số nhà, căn hộ hoặc chỉ dẫn thêm (không bắt buộc)
+            <textarea class="ck-input ck-address-input" id="checkout-delivery-instructions" rows="2" maxlength="255" placeholder="Ví dụ: Căn 1205, tầng 12, gọi khi tới cổng"></textarea>
+          </label>
+          <p class="ck-hint">Tài xế sẽ giao đến đúng ghim trên bản đồ. Chỉ dẫn thêm không thay đổi địa điểm hoặc phí giao.</p>
           <div id="delivery-map" class="delivery-map" role="application" aria-label="Bản đồ chọn điểm giao hàng"></div>
           <small id="delivery-location-status" class="delivery-location-status">Đang tải vị trí cửa hàng…</small>
+          <small class="delivery-geocoder-credit">Địa chỉ vị trí tra cứu từ OpenStreetMap.</small>
 
           <label>
             Ghi chú cho nhà hàng (không bắt buộc)

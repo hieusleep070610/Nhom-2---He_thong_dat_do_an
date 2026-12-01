@@ -79,6 +79,7 @@ function renderDishes() {
         <button type="button" data-action="price-history" data-id="${dish.id}" title="Xem lịch sử thay đổi giá" style="padding:2px 8px;font-size:12px;font-weight:500;line-height:1.4;color:#ea580c;background:#fff7ed;border:1px solid #fed7aa;border-radius:999px;cursor:pointer;">Lịch sử</button>
       </div>
     </td>
+    <td class="dish-sold-count">${Number(dish.sold_count ?? 0).toLocaleString("vi-VN")}</td>
     <td><span class="stock-badge ${dish.is_available ? "is-available" : "is-low"}"><i aria-hidden="true"></i>${dish.is_available ? "Đang bán" : "Tạm hết hàng"}</span></td>
     <td><div class="dish-actions"><button type="button" class="dish-action" data-action="edit-dish" data-id="${dish.id}">Sửa</button><button type="button" class="dish-action" data-action="view-recipe" data-id="${dish.id}">Công thức</button><button type="button" class="dish-action is-danger" data-action="delete-dish" data-id="${dish.id}">Xóa</button></div></td>
   </tr>`).join("");

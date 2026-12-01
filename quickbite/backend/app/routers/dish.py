@@ -3,6 +3,7 @@ import unicodedata
 from difflib import SequenceMatcher
 from decimal import Decimal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, contains_eager, joinedload
 from datetime import date, datetime
 from datetime import timezone, timedelta
@@ -76,6 +77,23 @@ def _dish_search_score(keyword: str, dish_name: str) -> float:
     return max(token_score, phrase_score * 0.9)
 
 
+def _fuzzy_search_variants(word: str) -> list[str]:
+    """Return SQL LIKE candidates for exact and single-edit approximate matches."""
+    variants = {word}
+    if len(word) > 3:
+        variants.update(word[:index] + word[index + 1:] for index in range(len(word)))
+        variants.update(
+            word[:index] + word[index + 1] + word[index] + word[index + 2:]
+            for index in range(len(word) - 1)
+        )
+    return sorted(variant for variant in variants if variant)
+
+
+def _contains_pattern(value: str) -> str:
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
 def _extract_admin_identifier(admin_user) -> str | None:
     if admin_user is None:
         return None
@@ -113,15 +131,35 @@ def search_dishes(
 
     query = db.query(Dish).filter(Dish.is_available.is_(True))
     if clean_keyword:
-        scored_items = [
-            (dish, _dish_search_score(clean_keyword, dish.name))
-            for dish in query.order_by(Dish.id).all()
-        ]
-        scored_items = [(dish, score) for dish, score in scored_items if score > 0]
-        scored_items.sort(key=lambda item: (-item[1], item[0].id))
-        total_items = len(scored_items)
+        tokens = clean_keyword.split()
+        exact_query = query.filter(and_(
+            *(Dish.name.ilike(_contains_pattern(token), escape="\\") for token in tokens)
+        ))
+        total_items = exact_query.count()
         start = (page_num - 1) * limit_num
-        page_items = [dish for dish, _score in scored_items[start : start + limit_num]]
+
+        if total_items:
+            # Exact token matches share the top score, so count/order/offset/limit
+            # can all happen in the database for the common search path.
+            page_items = exact_query.order_by(Dish.id).offset(start).limit(limit_num).all()
+        else:
+            # Only fall back to similarity ranking when there are no direct hits.
+            # SQL variants narrow typo candidates before Python computes scores.
+            # Deletions cover one inserted/replaced character; swaps cover transpositions.
+            token_filters = []
+            for token in tokens:
+                token_filters.append(or_(
+                    *(Dish.name.ilike(_contains_pattern(variant), escape="\\") for variant in _fuzzy_search_variants(token))
+                ))
+            candidate_query = query.filter(and_(*token_filters)).order_by(Dish.id)
+            scored_items = [
+                (dish, _dish_search_score(clean_keyword, dish.name))
+                for dish in candidate_query.all()
+            ]
+            scored_items = [(dish, score) for dish, score in scored_items if score > 0]
+            scored_items.sort(key=lambda item: (-item[1], item[0].id))
+            total_items = len(scored_items)
+            page_items = [dish for dish, _score in scored_items[start : start + limit_num]]
     else:
         total_items = query.count()
         start = (page_num - 1) * limit_num

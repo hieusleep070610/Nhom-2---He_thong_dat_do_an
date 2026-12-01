@@ -54,21 +54,26 @@ async function loadDeliveryMap() {
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(state.deliveryMap);
     L.marker([store.latitude, store.longitude], { title: "Vị trí cửa hàng" }).addTo(state.deliveryMap).bindPopup("Cửa hàng");
     state.deliveryMap.on("click", (event) => {
-      state.deliveryPoint = { latitude: event.latlng.lat, longitude: event.latlng.lng };
       if (state.deliveryMarker) state.deliveryMarker.setLatLng(event.latlng);
       else {
         state.deliveryMarker = L.marker(event.latlng, { draggable: true, title: "Điểm giao hàng" }).addTo(state.deliveryMap);
         state.deliveryMarker.on("dragend", (dragEvent) => {
           const point = dragEvent.target.getLatLng();
-          state.deliveryPoint = { latitude: point.lat, longitude: point.lng };
-          refreshDeliveryQuote();
+          setDeliveryPoint(point.lat, point.lng);
         });
       }
-      status.textContent = `Đã chọn vị trí · ${event.latlng.lat.toFixed(5)}, ${event.latlng.lng.toFixed(5)}`;
-      refreshDeliveryQuote();
+      setDeliveryPoint(event.latlng.lat, event.latlng.lng);
     });
     status.textContent = "Chạm hoặc nhấp vào bản đồ để ghim điểm giao hàng.";
   } catch (error) { status.textContent = error.message || "Không tải được vị trí cửa hàng."; }
+}
+function setDeliveryPoint(latitude, longitude) {
+  state.deliveryPoint = { latitude, longitude };
+  state.deliveryQuote = null;
+  document.getElementById("checkout-address").value = "";
+  document.getElementById("delivery-location-status").textContent = "Đã ghim vị trí. Đang xác định địa chỉ và tính phí…";
+  renderSummary();
+  refreshDeliveryQuote();
 }
 async function refreshDeliveryQuote() {
   const requestId = ++state.quoteRequestId;
@@ -80,7 +85,9 @@ async function refreshDeliveryQuote() {
   try {
     const quote = await api.post("/delivery/quote", { ...state.deliveryPoint, servings: totalServings() });
     if (requestId !== state.quoteRequestId) return;
+    if (!quote.delivery_address) throw new Error("Không xác định được địa chỉ tại ghim đã chọn. Hãy chọn lại vị trí.");
     state.deliveryQuote = quote;
+    document.getElementById("checkout-address").value = quote.delivery_address;
     status.textContent = `${quote.message} Quãng đường ${Number(quote.distance_km).toLocaleString("vi-VN")} km.`;
   } catch (error) {
     if (requestId !== state.quoteRequestId) return;
@@ -154,7 +161,7 @@ async function loadCustomerAndWallet() {
   const addressStatus = document.getElementById("checkout-address-status");
   if (!getToken()) {
     balanceLabel.textContent = "Đăng nhập để thanh toán bằng ví.";
-    addressStatus.textContent = "Đăng nhập để tải địa chỉ đã lưu trong hồ sơ.";
+    addressStatus.textContent = "Địa chỉ giao hàng sẽ được xác định theo ghim trên bản đồ.";
     return;
   }
   try {
@@ -162,13 +169,12 @@ async function loadCustomerAndWallet() {
     state.customer = user;
     document.getElementById("checkout-name").value = user.full_name || "";
     document.getElementById("checkout-phone").value = user.phone || "";
-    document.getElementById("checkout-address").value = user.address || "";
     addressStatus.textContent = user.address
-      ? "Đã tải địa chỉ từ trang cá nhân. Bạn có thể sửa và lưu địa chỉ mới."
-      : "Chưa có địa chỉ trong hồ sơ. Hãy nhập và lưu địa chỉ để dùng lần sau.";
+      ? "Địa chỉ hồ sơ không quyết định điểm giao. Hãy ghim vị trí giao trên bản đồ."
+      : "Hãy ghim vị trí giao trên bản đồ để hệ thống xác định địa chỉ.";
   } catch (error) {
     if (error.status === 401) balanceLabel.textContent = "Phiên đăng nhập hết hạn. Hãy đăng nhập lại.";
-    addressStatus.textContent = "Không tải được địa chỉ đã lưu. Hãy nhập địa chỉ nhận hàng.";
+    addressStatus.textContent = "Không tải được hồ sơ. Hãy ghim vị trí trên bản đồ để xác định địa chỉ giao.";
   }
   try {
     const wallet = await api.get("/wallets/mine");
@@ -217,9 +223,9 @@ document.getElementById("pay-methods").addEventListener("change", (event) => {
 });
 document.getElementById("btn-save-address").addEventListener("click", async (event) => {
   const button = event.currentTarget;
-  const address = document.getElementById("checkout-address").value.trim();
+  const address = state.deliveryQuote?.delivery_address || "";
   const status = document.getElementById("checkout-address-status");
-  if (!address) { status.textContent = "Nhập địa chỉ trước khi lưu."; return; }
+  if (!address) { status.textContent = "Hãy ghim vị trí và đợi hệ thống xác định địa chỉ trước khi lưu."; return; }
   if (!getToken()) { status.textContent = "Hãy đăng nhập để lưu địa chỉ."; return; }
   button.disabled = true;
   try {
@@ -234,9 +240,8 @@ confirmButton.addEventListener("click", async () => {
   const cart = cartNow();
   if (!getToken()) { showToast("Hãy đăng nhập trước khi đặt hàng.", "error"); return; }
   if (!cart.length) { showToast("Giỏ hàng đang trống.", "error"); return; }
-  const deliveryAddress = document.getElementById("checkout-address").value.trim()
-    || (state.customer?.address || "").trim();
-  if (!deliveryAddress) { showToast("Hãy nhập địa chỉ nhận hàng hoặc lưu địa chỉ trong trang cá nhân.", "error"); return; }
+  const deliveryAddress = state.deliveryQuote?.delivery_address || "";
+  if (!deliveryAddress) { showToast("Hãy ghim vị trí giao hàng và chờ hệ thống xác định địa chỉ.", "error"); return; }
   if (cart.some((item) => !Number.isInteger(Number(item.dish_id)) || Number(item.dish_id) < 1)) {
     showToast("Giỏ hàng có món thiếu mã. Hãy xóa món đó và thêm lại từ thực đơn.", "error"); return;
   }
@@ -258,6 +263,7 @@ confirmButton.addEventListener("click", async () => {
     items: cart.map((item) => ({ dish_id: Number(item.dish_id), quantity: Number(item.qty), toppings: item.toppings || [], size: ["small", "medium", "large"].includes(item.size) ? item.size : "medium" })),
     payment_method: paymentMethod,
     delivery_address: deliveryAddress,
+    delivery_instructions: document.getElementById("checkout-delivery-instructions").value.trim() || null,
     delivery_latitude: state.deliveryPoint?.latitude,
     delivery_longitude: state.deliveryPoint?.longitude,
     note: document.getElementById("checkout-note").value.trim() || null,

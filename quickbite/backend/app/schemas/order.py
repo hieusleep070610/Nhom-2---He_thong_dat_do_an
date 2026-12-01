@@ -19,6 +19,7 @@ class OrderCreate(BaseModel):
     coupon_code: str | None = Field(default=None, max_length=40)
     payment_method: Literal["wallet", "cod"] = "wallet"
     delivery_address: str | None = Field(default=None, max_length=500)
+    delivery_instructions: str | None = Field(default=None, max_length=255)
     delivery_latitude: float = Field(..., ge=-90, le=90)
     delivery_longitude: float = Field(..., ge=-180, le=180)
     note: str | None = Field(default=None, max_length=200)
@@ -47,6 +48,7 @@ class CreatedOrderResponse(BaseModel):
     pickup_date: date
     pickup_slot_id: int
     delivery_address: str
+    delivery_instructions: str | None = None
     items: list[CreatedOrderItem]
 
 class OrderStatusUpdate(BaseModel):
@@ -86,6 +88,7 @@ class OrderDetailResponse(OrderSummaryResponse):
     customer_name: str
     customer_phone: str
     delivery_address: str | None = None
+    delivery_instructions: str | None = None
     note: Optional[str] = None
     updated_at: datetime
     items: List[OrderItemResponse] = []

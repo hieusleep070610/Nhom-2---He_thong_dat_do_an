@@ -26,6 +26,7 @@ class Order(Base):
     customer_name = Column(String(80), nullable=False)
     customer_phone = Column(String(15), nullable=False)
     delivery_address = Column(String(500), nullable=True)
+    delivery_instructions = Column(String(255), nullable=True)
     delivery_latitude = Column(Numeric(10, 7), nullable=True)
     delivery_longitude = Column(Numeric(10, 7), nullable=True)
     delivery_distance_km = Column(Numeric(8, 2), nullable=False, server_default="0")

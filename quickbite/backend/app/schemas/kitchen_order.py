@@ -45,6 +45,12 @@ class KitchenOrderResponse(BaseModel):
     code: str
     customer_name: str
     customer_phone: str
+    delivery_address: str | None = None
+    delivery_instructions: str | None = None
+    delivery_latitude: Decimal | None = None
+    delivery_longitude: Decimal | None = None
+    delivery_distance_km: Decimal
+    delivery_fee: Decimal
     note: str | None = None
     pickup_date: date
     pickup_slot_id: int

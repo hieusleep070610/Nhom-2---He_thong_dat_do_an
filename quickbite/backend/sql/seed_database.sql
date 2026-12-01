@@ -1,6 +1,6 @@
 -- QuickBite sample data for MySQL Workbench
--- Run after the backend has created the tables (SQLAlchemy create_all) and
--- applied the SQL migrations in sql/migrations to an existing DB.
+-- For a new database, start the backend once first so SQLAlchemy creates the latest model schema.
+-- For an existing database, apply the required SQL migrations before running this seed.
 -- Select your application schema in Workbench before executing this file.
 -- Safe to re-run: catalog values are refreshed; account status, stock, and wallet balance are preserved.
 
