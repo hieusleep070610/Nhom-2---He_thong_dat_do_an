@@ -5,11 +5,11 @@ from app.models.notification import OrderNotification
 from app.models.order import Order
 
 STATUS_LABELS_VI = {
-    "pending": "Chờ xác nhận",
+    "pending": "Chờ bếp xác nhận",
     "confirmed": "Đã xác nhận",
     "preparing": "Đang chuẩn bị",
-    "ready": "Sẵn sàng giao / Đang giao",
-    "completed": "Đã hoàn thành",
+    "ready": "Sẵn sàng nhận",
+    "completed": "Hoàn tất",
     "cancelled": "Đã hủy",
 }
 

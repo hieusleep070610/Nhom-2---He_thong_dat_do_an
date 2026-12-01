@@ -17,13 +17,70 @@ ORDER_STATUS_TRANSITIONS: dict[str, list[str]] = {
     "pending": ["confirmed", "cancelled"],
     "confirmed": ["preparing", "cancelled"],
     "preparing": ["ready"],
-    "ready": ["completed"],
+    # Khách hàng xác nhận đã nhận hàng mới kết thúc đơn.
+    "ready": [],
     "completed": [],
     "cancelled": [],
 }
 
 LOCKED_CANCEL_STATUSES = {"preparing", "ready", "completed"}
 VALID_ORDER_STATUSES = set(ORDER_STATUS_TRANSITIONS.keys())
+
+
+def confirm_order_received(db: Session, *, order_id: int, user_id: int) -> Order:
+    """Customer confirms receipt; close the order and settle COD atomically."""
+    try:
+        order = (
+            db.query(Order)
+            .filter(Order.id == order_id, Order.user_id == user_id)
+            .with_for_update()
+            .first()
+        )
+        if order is None:
+            raise NotFoundException(message=f"Không tìm thấy đơn hàng có ID {order_id}")
+
+        if order.status == "completed" and order.payment_status == "paid":
+            db.commit()
+            return order
+        if order.status != "ready":
+            raise ConflictException(
+                message="Chỉ xác nhận nhận hàng khi đơn đã sẵn sàng.",
+                code="ORDER_NOT_READY",
+            )
+
+        payment_status = (order.payment_status or "").strip().lower()
+        payment_method = (order.payment_method or "").strip().lower()
+        if payment_status in {"refunded", "refund_pending"}:
+            raise ConflictException(
+                message="Đơn hàng đã được hoàn tiền, không thể xác nhận đã thanh toán.",
+                code="ORDER_PAYMENT_CLOSED",
+            )
+        if payment_method == "wallet" and payment_status != "paid":
+            raise ConflictException(
+                message="Đơn thanh toán bằng ví chưa được ghi nhận thanh toán.",
+                code="ORDER_PAYMENT_UNPAID",
+            )
+        if payment_method not in {"wallet", "cod"}:
+            raise ConflictException(
+                message="Phương thức thanh toán của đơn chưa được hỗ trợ.",
+                code="ORDER_PAYMENT_METHOD_UNSUPPORTED",
+            )
+        if payment_method == "cod":
+            order.payment_status = "paid"
+
+        order.status = "completed"
+        db.add(OrderStatusHistory(
+            order_id=order.id,
+            old_status="ready",
+            new_status="completed",
+            changed_by=str(user_id),
+        ))
+        db.commit()
+        db.refresh(order)
+        return order
+    except Exception:
+        db.rollback()
+        raise
 
 
 def update_order_status(
@@ -78,11 +135,11 @@ def update_order_status(
             )
 
         if old_status == "pending" and new_status == "confirmed":
-            deduct_order_ingredient_stock(db, order_id)
+            deduct_order_ingredient_stock(db, order_id, actor_user_id=changed_by)
 
         if new_status == "cancelled":
             release_order_slot_servings(db, order)
-            restore_order_ingredient_stock(db, order_id)
+            restore_order_ingredient_stock(db, order_id, actor_user_id=changed_by)
             refund_paid_order(db, order_id)
 
         order.status = new_status
@@ -231,6 +288,8 @@ def list_filtered_orders(
             "pickup_slot_id": row.pickup_slot_id,
             "slot_label": row.pickup_slot.label if row.pickup_slot else None,
             "total_amount": float(row.total_amount),
+            "delivery_distance_km": float(row.delivery_distance_km or 0),
+            "delivery_fee": float(row.delivery_fee or 0),
             "created_at": row.created_at,
             "payment_method": row.payment_method,
             "payment_status": row.payment_status,

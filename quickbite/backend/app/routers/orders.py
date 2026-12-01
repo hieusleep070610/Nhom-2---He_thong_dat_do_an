@@ -25,7 +25,7 @@ from app.schemas.order import (
 from app.services import order_service
 from app.services.cancel_order_service import cancel_order, reject_order
 from app.services.create_order_service import create_order
-from app.services.order_service import update_order_status
+from app.services.order_service import confirm_order_received, update_order_status
 from app.services.refund_service import get_refund_info, request_order_refund
 
 router = APIRouter(tags=["Orders"], prefix="/orders")
@@ -91,6 +91,8 @@ def create_order_endpoint(
         note=request.note,
         payment_method=request.payment_method,
         delivery_address=request.delivery_address,
+        delivery_latitude=request.delivery_latitude,
+        delivery_longitude=request.delivery_longitude,
         coupon_code=request.coupon_code,
         idempotency_key=idempotency_key.strip() if idempotency_key else None,
     )
@@ -130,7 +132,9 @@ def list_orders(customer: User = Depends(get_current_user), db: Session = Depend
     if has_role(customer, "admin"):
         pass
     elif has_role(customer, "kitchen"):
-        query = query.filter(Order.status.in_(["confirmed", "preparing", "ready"]))
+        query = query.filter(Order.status.in_(
+            ["pending", "confirmed", "preparing", "ready"]
+        ))
     elif has_role(customer, "customer"):
         query = query.filter(Order.user_id == customer.user_id)
     else:
@@ -144,9 +148,12 @@ def list_orders(customer: User = Depends(get_current_user), db: Session = Depend
             "customer_name": row.customer_name,
             "status": row.status,
             "total_amount": float(row.total_amount),
+            "delivery_distance_km": float(row.delivery_distance_km or 0),
+            "delivery_fee": float(row.delivery_fee or 0),
             "created_at": row.created_at,
             "pickup_date": getattr(row, "pickup_date", None),
             "pickup_slot_id": getattr(row, "pickup_slot_id", None),
+            "delivery_address": row.delivery_address,
             "payment_method": row.payment_method,
             "payment_status": row.payment_status,
             "title": row.items[0].item_name if row.items else f"Đơn hàng #{row.id}",
@@ -174,7 +181,7 @@ def change_order_status(
     if is_admin:
         pass
     elif is_kitchen:
-        if new_status not in {"preparing", "ready", "completed"}:
+        if new_status not in {"preparing", "ready"}:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Nhân viên bếp chỉ được chuyển trạng thái trong quy trình chế biến/nhận đơn.",
@@ -201,6 +208,21 @@ def change_order_status(
             "order_id": updated_order.id,
             "order_status": updated_order.status,
         },
+    }
+
+
+@router.post("/{order_id}/confirm-received")
+def confirm_received_order(
+    order_id: int,
+    customer: User = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+):
+    order = confirm_order_received(db, order_id=order_id, user_id=customer.user_id)
+    return {
+        "order_id": order.id,
+        "order_status": order.status,
+        "payment_status": order.payment_status,
+        "message": "Đã xác nhận nhận hàng và cập nhật thanh toán.",
     }
 @router.get("/{order_id}/status-history")
 def get_order_status_history(

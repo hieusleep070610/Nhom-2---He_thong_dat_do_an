@@ -9,16 +9,20 @@ from app.core.exceptions import BadRequestException, ConflictException, NotFound
 from app.models.ingredient import Ingredient
 from app.models.order import Order
 from app.models.order_item_ingredient_snapshot import OrderItemIngredientSnapshot
+from app.models.inventory_transaction import InventoryTransaction
 from app.models.order_status_history import OrderStatusHistory
 from app.models.user import User
 from app.services.pickup_slot_quota_service import release_order_slot_servings
 from app.services.refund_service import refund_paid_order
+from app.services.ingredient_inventory_service import record_inventory_movement
 
 CANCELLABLE_STATUSES = {"pending", "confirmed"}
 REJECTABLE_STATUSES = {"pending", "confirmed"}
 
 
-def _restore_ingredients_from_snapshots(db: Session, order_item_ids: list[int]) -> None:
+def _restore_ingredients_from_snapshots(
+    db: Session, order_id: int, order_item_ids: list[int], actor_user_id: int | None = None
+) -> None:
     if not order_item_ids:
         return
 
@@ -39,6 +43,23 @@ def _restore_ingredients_from_snapshots(db: Session, order_item_ids: list[int]) 
     if not totals_by_ing:
         return
 
+    deducted_ids = {
+        row.ingredient_id
+        for row in db.query(InventoryTransaction.ingredient_id)
+        .filter(
+            InventoryTransaction.order_id == order_id,
+            InventoryTransaction.movement_type == "order_out",
+        )
+        .all()
+    }
+    totals_by_ing = {
+        ingredient_id: quantity
+        for ingredient_id, quantity in totals_by_ing.items()
+        if ingredient_id in deducted_ids
+    }
+    if not totals_by_ing:
+        return
+
     ingredients = (
         db.query(Ingredient)
         .filter(Ingredient.Ingredient_ID.in_(sorted(totals_by_ing)))
@@ -48,7 +69,20 @@ def _restore_ingredients_from_snapshots(db: Session, order_item_ids: list[int]) 
     )
     for ing in ingredients:
         if ing.stock_quantity is not None:
-            ing.stock_quantity = Decimal(str(ing.stock_quantity)) + totals_by_ing[ing.Ingredient_ID]
+            previous_stock = Decimal(str(ing.stock_quantity))
+            restored = totals_by_ing[ing.Ingredient_ID]
+            ing.stock_quantity = previous_stock + restored
+            record_inventory_movement(
+                db,
+                ing,
+                movement_type="order_return",
+                quantity_delta=restored,
+                stock_before=previous_stock,
+                order_id=order_id,
+                actor_user_id=actor_user_id,
+                note="Hoàn nguyên liệu do đơn bị hủy",
+                reference_key=f"order-return:{order_id}:{ing.Ingredient_ID}",
+            )
 
 
 def cancel_order(
@@ -95,7 +129,9 @@ def cancel_order(
         if order.pickup_slot_id and order.pickup_date:
             release_order_slot_servings(db, order)
 
-        _restore_ingredients_from_snapshots(db, [item.id for item in (order.items or [])])
+        _restore_ingredients_from_snapshots(
+            db, order.id, [item.id for item in (order.items or [])], actor.user_id
+        )
         refunded = refund_paid_order(db, order.id)
 
         order.status = "cancelled"
@@ -168,7 +204,9 @@ def reject_order(
         if order.pickup_slot_id and order.pickup_date:
             release_order_slot_servings(db, order)
 
-        _restore_ingredients_from_snapshots(db, [item.id for item in (order.items or [])])
+        _restore_ingredients_from_snapshots(
+            db, order.id, [item.id for item in (order.items or [])], actor.user_id
+        )
         refunded = refund_paid_order(db, order.id)
 
         order.status = "cancelled"

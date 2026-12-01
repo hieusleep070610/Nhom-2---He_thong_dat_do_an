@@ -868,7 +868,9 @@ th { font-size: 13px; color: var(--color-muted); text-transform: uppercase; }
 .menu-filter label { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: #5c6570; font-weight: 500; cursor: pointer; }
 .menu-filter input[type="radio"], .menu-filter input[type="checkbox"] { accent-color: #ff7626; width: 16px; height: 16px; }
 .menu-price { color: #6a727d; font-size: 13px; margin: 0 0 8px; }
-.menu-filter input[type="range"] { width: 100%; accent-color: #ff7626; }
+.menu-price-inputs { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.menu-filter .menu-price-inputs label { margin: 0; font-size: 13px; }
+.menu-filter .menu-price-inputs input { width: 100%; min-width: 0; border: 1px solid var(--color-border); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 13px; }
 .menu-clear { width: 100%; margin-top: 18px; border: 0; border-radius: 12px; background: #fff3ea; color: #e07a32; padding: 12px; font: inherit; font-weight: 600; cursor: pointer; }
 .menu-tools { display: flex; gap: 12px; align-items: center; }
 .menu-find { flex: 1; display: flex; align-items: center; height: 46px; padding: 0 14px; background: #fff; border: 1px solid var(--color-border); border-radius: 14px; }

@@ -17,9 +17,18 @@ def init_db() -> None:
         create_database(engine.url)
     Base.metadata.create_all(bind=engine)
     from app.services.role_service import seed_roles_and_assign_users
+    from app.models.store_setting import StoreSetting
 
     with SessionLocal() as db:
         seed_roles_and_assign_users(db)
+        if db.query(StoreSetting).filter(StoreSetting.id == 1).first() is None:
+            db.add(StoreSetting(
+                id=1,
+                address="Số 310/3, Ngọc Đại, Xã Đại Mỗ, Huyện Từ Liêm, Đại Mỗ, Hà Nội, Việt Nam",
+                latitude=20.9869444,
+                longitude=105.7650000,
+            ))
+            db.commit()
 
 
 def get_db():

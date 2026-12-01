@@ -14,6 +14,7 @@ from app.models.user import User
 from app.models.wallet import WalletModel, WalletTransactionModel
 from app.services.pickup_slot_quota_service import release_order_slot_servings
 from app.services.refund_service import refund_key
+from app.services.ingredient_inventory_service import record_inventory_movement
 
 CANCELLABLE_STATUSES = {"pending", "confirmed"}
 
@@ -58,7 +59,9 @@ def cancel_order(
         if order.pickup_slot_id and order.pickup_date:
             release_order_slot_servings(db, order)
 
-        _restore_ingredients_from_snapshots(db, [item.id for item in (order.items or [])])
+        _restore_ingredients_from_snapshots(
+            db, order.id, [item.id for item in (order.items or [])], actor.user_id
+        )
         refunded = _refund_wallet_if_needed(db, order)
 
         order.status = "cancelled"
@@ -128,7 +131,9 @@ def _refund_wallet_if_needed(db: Session, order: Order) -> Decimal:
     return refunded
 
 
-def _restore_ingredients_from_snapshots(db: Session, order_item_ids: list[int]) -> None:
+def _restore_ingredients_from_snapshots(
+    db: Session, order_id: int, order_item_ids: list[int], actor_user_id: int | None = None
+) -> None:
     if not order_item_ids:
         return
     snapshots = (
@@ -154,7 +159,20 @@ def _restore_ingredients_from_snapshots(db: Session, order_item_ids: list[int]) 
     )
     for ing in ingredients:
         if ing.stock_quantity is not None:
-            ing.stock_quantity = Decimal(ing.stock_quantity) + totals_by_ing[ing.Ingredient_ID]
+            previous_stock = Decimal(ing.stock_quantity)
+            restored = totals_by_ing[ing.Ingredient_ID]
+            ing.stock_quantity = previous_stock + restored
+            record_inventory_movement(
+                db,
+                ing,
+                movement_type="order_return",
+                quantity_delta=restored,
+                stock_before=previous_stock,
+                order_id=order_id,
+                actor_user_id=actor_user_id,
+                note="Hoàn nguyên liệu do đơn bị hủy",
+                reference_key=f"order-return:{order_id}:{ing.Ingredient_ID}",
+            )
 
 
 def _cancel_response(order: Order, *, refunded_amount: Decimal) -> dict:

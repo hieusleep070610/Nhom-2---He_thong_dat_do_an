@@ -5,8 +5,9 @@ const state = {
   pickupSlotId: "",
   searchQuery: "",
   submittingOrderId: null,
-  pendingRejectOrder: null,
+  pendingCancelOrder: null,
 };
+let feedbackTimeoutId = null;
 
 const els = {
   pickupDateInput: document.getElementById("pickupDateInput"),
@@ -41,11 +42,15 @@ function getTodayDateString() {
 }
 
 function showFeedback(message, type = "success") {
+  clearTimeout(feedbackTimeoutId);
   els.feedbackBanner.textContent = message;
   els.feedbackBanner.className = `kitchen-feedback show ${type}`;
+  feedbackTimeoutId = setTimeout(clearFeedback, 2000);
 }
 
 function clearFeedback() {
+  clearTimeout(feedbackTimeoutId);
+  feedbackTimeoutId = null;
   els.feedbackBanner.textContent = "";
   els.feedbackBanner.className = "kitchen-feedback";
 }
@@ -138,10 +143,10 @@ function updateStats(orders) {
 function getStatusBadgeHtml(status) {
   const normalized = String(status || "").toLowerCase();
   if (normalized === "pending") {
-    return `<span class="status-badge status-pending">Chờ tiếp nhận</span>`;
+    return `<span class="status-badge status-pending">Chờ bếp xác nhận</span>`;
   }
   if (normalized === "confirmed") {
-    return `<span class="status-badge status-confirmed">Đã tiếp nhận</span>`;
+    return `<span class="status-badge status-confirmed">Đã xác nhận</span>`;
   }
   if (normalized === "preparing") {
     return `<span class="status-badge status-preparing">Đang chuẩn bị</span>`;
@@ -153,7 +158,7 @@ function getStatusBadgeHtml(status) {
     return `<span class="status-badge status-completed">Hoàn tất</span>`;
   }
   if (normalized === "cancelled") {
-    return `<span class="status-badge status-cancelled">Đã hủy / Từ chối</span>`;
+    return `<span class="status-badge status-cancelled">Đã hủy</span>`;
   }
   return `<span class="status-badge">${escapeHtml(status || "Không rõ")}</span>`;
 }
@@ -207,14 +212,14 @@ function renderOrders() {
       const status = String(order.status || "").toLowerCase();
       const isPending = status === "pending";
       const isBusy = state.submittingOrderId === orderId;
-      const nextStatus = status === "confirmed" ? "preparing" : status === "preparing" ? "ready" : status === "ready" ? "completed" : null;
-      const nextActionLabel = nextStatus === "preparing" ? "Bắt đầu chuẩn bị" : nextStatus === "ready" ? "Sẵn sàng nhận" : "Đánh dấu hoàn tất";
+      const nextStatus = status === "confirmed" ? "preparing" : status === "preparing" ? "ready" : null;
+      const nextActionLabel = nextStatus === "preparing" ? "Bắt đầu chuẩn bị" : "Sẵn sàng nhận";
 
       const noteHtml = order.note
         ? `<div class="queue-item-note">Ghi chú: ${escapeHtml(order.note)}</div>`
         : "";
 
-      const actionsHtml = isPending
+      const confirmButton = isPending
         ? `
           <button
             type="button"
@@ -223,21 +228,17 @@ function renderOrders() {
             data-order-id="${escapeHtml(orderId)}"
             ${isBusy ? "disabled" : ""}
           >
-            ${isBusy ? "Đang xử lý..." : "Tiếp nhận"}
-          </button>
-          <button
-            type="button"
-            class="btn-reject"
-            data-action="reject"
-            data-order-id="${escapeHtml(orderId)}"
-            ${isBusy ? "disabled" : ""}
-          >
-            Từ chối
+            ${isBusy ? "Đang xử lý..." : "Xác nhận đơn"}
           </button>
         `
-        : nextStatus
-          ? `<button type="button" class="btn-accept" data-action="status" data-next-status="${nextStatus}" data-order-id="${escapeHtml(orderId)}" ${isBusy ? "disabled" : ""}>${isBusy ? "Đang xử lý..." : nextActionLabel}</button>`
-          : "";
+        : "";
+      const nextStepButton = nextStatus
+        ? `<button type="button" class="btn-accept" data-action="status" data-next-status="${nextStatus}" data-order-id="${escapeHtml(orderId)}" ${isBusy ? "disabled" : ""}>${isBusy ? "Đang xử lý..." : nextActionLabel}</button>`
+        : "";
+      const cancelButton = ["pending", "confirmed"].includes(status)
+        ? `<button type="button" class="btn-reject" data-action="cancel" data-order-id="${escapeHtml(orderId)}" ${isBusy ? "disabled" : ""}>Hủy đơn</button>`
+        : "";
+      const actionsHtml = `${confirmButton}${nextStepButton}${cancelButton}`;
 
       return `
         <div class="queue-item" data-order-id="${escapeHtml(orderId)}">
@@ -294,18 +295,16 @@ async function submitOrderDecision(orderId, action, reason = null) {
   clearFeedback();
 
   try {
-    const body = action === "reject"
-      ? { action: "reject", reason: reason.trim() }
-      : { action: "accept" };
-
-    const payload = await api.patch(
-      action === "status"
-        ? `/kitchen/orders/${orderId}/status`
-        : `/kitchen/orders/${orderId}/decision`,
-      action === "status" ? { new_status: reason } : body,
-    );
+    const payload = action === "cancel"
+      ? await api.post(`/orders/${orderId}/cancel`, { reason: reason.trim() })
+      : await api.patch(
+        action === "status"
+          ? `/kitchen/orders/${orderId}/status`
+          : `/kitchen/orders/${orderId}/decision`,
+        action === "status" ? { new_status: reason } : { action: "accept" },
+      );
     showFeedback(
-      payload?.message || (action === "accept" ? "Đã tiếp nhận đơn." : action === "status" ? "Đã cập nhật trạng thái đơn." : "Đã từ chối đơn."),
+      payload?.message || (action === "accept" ? "Đã xác nhận đơn." : action === "cancel" ? "Đã hủy đơn." : "Đã cập nhật trạng thái đơn."),
       "success",
     );
     await loadKitchenOrders();
@@ -317,8 +316,8 @@ async function submitOrderDecision(orderId, action, reason = null) {
   }
 }
 
-function openRejectModal(order) {
-  state.pendingRejectOrder = order;
+function openCancelModal(order) {
+  state.pendingCancelOrder = order;
   const code = order?.code || `#${order?.id}`;
   els.rejectOrderInfo.textContent = `Đơn ${code} • Giờ nhận: ${getPickupTimeText(order)}`;
   els.rejectReasonSelect.value = "";
@@ -331,8 +330,8 @@ function openRejectModal(order) {
   els.rejectReasonSelect.focus();
 }
 
-function closeRejectModal() {
-  state.pendingRejectOrder = null;
+function closeCancelModal() {
+  state.pendingCancelOrder = null;
   els.rejectReasonError.textContent = "";
   els.rejectModal.classList.add("hidden");
   els.rejectModal.setAttribute("aria-hidden", "true");
@@ -385,13 +384,13 @@ function bindEvents() {
       submitOrderDecision(orderId, "accept");
     } else if (action === "status") {
       submitOrderDecision(orderId, "status", btn.dataset.nextStatus);
-    } else if (action === "reject") {
-      openRejectModal(order);
+    } else if (action === "cancel") {
+      openCancelModal(order);
     }
   });
 
-  els.cancelRejectBtn.addEventListener("click", closeRejectModal);
-  els.rejectBackdrop.addEventListener("click", closeRejectModal);
+  els.cancelRejectBtn.addEventListener("click", closeCancelModal);
+  els.rejectBackdrop.addEventListener("click", closeCancelModal);
 
   els.rejectReasonSelect.addEventListener("change", () => {
     if (els.rejectReasonSelect.value === "other") els.rejectReasonInput.focus();
@@ -413,30 +412,30 @@ function bindEvents() {
   });
 
   els.confirmRejectBtn.addEventListener("click", async () => {
-    const order = state.pendingRejectOrder;
+    const order = state.pendingCancelOrder;
     if (!order) return;
 
     const selected = els.rejectReasonSelect.value.trim();
     const detail = els.rejectReasonInput.value.trim();
     const reason = selected === "other" ? detail : [selected, detail].filter(Boolean).join(" — ");
     if (!reason) {
-      els.rejectReasonError.textContent = selected === "other" ? "Vui lòng nhập lý do từ chối cụ thể." : "Vui lòng chọn lý do từ chối đơn.";
+      els.rejectReasonError.textContent = selected === "other" ? "Vui lòng nhập lý do hủy cụ thể." : "Vui lòng chọn lý do hủy đơn.";
       (selected === "other" ? els.rejectReasonInput : els.rejectReasonSelect).focus();
       return;
     }
     if (reason.length > 150) {
-      els.rejectReasonError.textContent = "Lý do từ chối tối đa 150 ký tự.";
+      els.rejectReasonError.textContent = "Lý do hủy tối đa 150 ký tự.";
       return;
     }
     if (selected === "other" && !detail) {
-      els.rejectReasonError.textContent = "Vui lòng mô tả lý do khác.";
+      els.rejectReasonError.textContent = "Vui lòng mô tả lý do hủy.";
       els.rejectReasonInput.focus();
       return;
     }
 
     const orderId = Number(order.id);
-    closeRejectModal();
-    await submitOrderDecision(orderId, "reject", reason);
+    closeCancelModal();
+    await submitOrderDecision(orderId, "cancel", reason);
   });
 }
 

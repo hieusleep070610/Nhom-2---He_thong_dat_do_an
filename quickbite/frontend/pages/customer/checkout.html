@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../css/common/style.css">
   <link rel="stylesheet" href="../../css/customer/checkout.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 </head>
 <body class="foodie-body">
   <header class="fd-header">
@@ -71,6 +72,9 @@
             <button type="button" class="ck-address-save" id="btn-save-address">Lưu địa chỉ vào trang cá nhân</button>
             <small id="checkout-address-status">Địa chỉ lưu trong hồ sơ sẽ được dùng nếu bạn để trống.</small>
           </div>
+          <p class="ck-hint">Chọn đúng vị trí khớp với địa chỉ nhận hàng ở trên.</p>
+          <div id="delivery-map" class="delivery-map" role="application" aria-label="Bản đồ chọn điểm giao hàng"></div>
+          <small id="delivery-location-status" class="delivery-location-status">Đang tải vị trí cửa hàng…</small>
 
           <label>
             Ghi chú cho nhà hàng (không bắt buộc)
@@ -157,6 +161,7 @@
   <script src="../../js/api/api.js"></script>
   <script src="../../js/layout.js"></script>
   <script src="../../js/pages/customer/cart-store.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="../../js/pages/customer/checkout.js"></script>
 </body>
 </html>

@@ -5,12 +5,11 @@ let latestOrders = [];
 let selectedOrderId = null;
 
 const STATUS_META = {
-  pending: { label: "Chờ xác nhận", headline: "Đơn hàng đang chờ xác nhận", stepIndex: 0 },
+  pending: { label: "Chờ bếp xác nhận", headline: "Đơn hàng đang chờ bếp xác nhận", stepIndex: 0 },
   confirmed: { label: "Đã xác nhận", headline: "Đơn hàng đã được xác nhận", stepIndex: 0 },
   preparing: { label: "Đang chuẩn bị", headline: "Đơn hàng đang được chuẩn bị", stepIndex: 1 },
-  ready: { label: "Đang giao", headline: "Đơn hàng đang được giao", stepIndex: 2 },
-  delivering: { label: "Đang giao", headline: "Đơn hàng đang được giao", stepIndex: 2 },
-  completed: { label: "Đã giao", headline: "Đơn hàng đã hoàn thành", stepIndex: 3 },
+  ready: { label: "Sẵn sàng nhận", headline: "Món đã sẵn sàng để khách nhận", stepIndex: 2 },
+  completed: { label: "Hoàn tất", headline: "Đơn hàng đã hoàn tất", stepIndex: 3 },
   cancelled: { label: "Đã hủy", headline: "Đơn hàng đã bị hủy", stepIndex: 0 },
 };
 

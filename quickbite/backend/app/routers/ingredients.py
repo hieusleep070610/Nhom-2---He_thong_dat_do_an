@@ -16,6 +16,7 @@ def _output(row: Ingredient) -> dict:
         "name": row.Ingredient_Name,
         "unit": row.Unit,
         "stock_quantity": row.stock_quantity,
+        "unit_cost": row.unit_cost,
         "min_stock": row.min_stock,
         "is_active": row.is_active,
         "allergens": [value.strip() for value in (row.allergens or "").split(",") if value.strip()],
@@ -33,7 +34,7 @@ def list_ingredients(_admin=Depends(get_current_admin), db: Session = Depends(ge
 def create_ingredient(data: IngredientCreate, _admin=Depends(get_current_admin), db: Session = Depends(get_db)):
     row = Ingredient(
         Ingredient_Name=data.name.strip(), Unit=data.unit.strip(),
-        stock_quantity=data.stock_quantity, min_stock=data.min_stock, is_active=True,
+        stock_quantity=0, unit_cost=None, min_stock=data.min_stock, is_active=True,
         allergens=",".join(data.allergens),
     )
     db.add(row)
@@ -58,7 +59,6 @@ def update_ingredient(
         raise HTTPException(status_code=404, detail="Không tìm thấy nguyên liệu.")
     row.Ingredient_Name = data.name.strip()
     row.Unit = data.unit.strip()
-    row.stock_quantity = data.stock_quantity
     row.min_stock = data.min_stock
     row.allergens = ",".join(data.allergens)
     try:

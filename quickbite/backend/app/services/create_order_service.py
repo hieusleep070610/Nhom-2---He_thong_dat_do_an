@@ -22,6 +22,7 @@ from app.models.user import User
 from app.models.wallet import WalletModel, WalletTransactionModel
 from app.services.menu_availability_service import ensure_servings_available
 from app.services.pickup_slot_quota_service import reserve_slot_servings
+from app.services.delivery_service import quote_delivery
 from app.services.refund_service import payment_key
 
 _LOCAL_TIMEZONE = timezone(timedelta(hours=7))
@@ -39,6 +40,8 @@ def create_order(
     coupon_code: str | None,
     idempotency_key: str | None,
     delivery_address: str | None = None,
+    delivery_latitude: float,
+    delivery_longitude: float,
 ) -> dict:
     topping_line_quantities: dict[tuple[int, tuple[str, ...], str], int] = {}
     base_items = []
@@ -59,16 +62,17 @@ def create_order(
     effective_address = (delivery_address or "").strip() or (customer.address or "").strip()
     request_hash = _request_hash(
         pickup_date, pickup_slot_id, requested, effective_address, note, payment_method, coupon_code,
-        order_lines,
+        order_lines, delivery_latitude, delivery_longitude,
     )
     if idempotency_key and (prior := _find_idempotent_order(db, idempotency_key)):
         return _replay_or_conflict(prior, customer.user_id, request_hash)
 
     _validate_order_input(customer, pickup_date, effective_address, payment_method, coupon_code)
     phone = customer.phone.strip()
+    serving_count = sum(qty for _, qty in requested)
+    delivery = quote_delivery(db, delivery_latitude, delivery_longitude, serving_count)
 
     try:
-        serving_count = sum(qty for _, qty in requested)
         reserve_slot_servings(db, pickup_slot_id, pickup_date, serving_count)
 
         by_id = _lock_and_check_dishes(db, [dish_id for dish_id, _ in requested])
@@ -76,7 +80,8 @@ def create_order(
         recipe_rows, locked_ingredients = _lock_and_check_ingredients(db, requested, order_lines)
 
         priced_items, subtotal = _price_items(requested, by_id, order_lines, db)
-        total = max(Decimal("0"), subtotal)
+        delivery_fee = Decimal(delivery["delivery_fee"])
+        total = max(Decimal("0"), subtotal + delivery_fee)
 
         wallet = _lock_and_check_wallet(db, customer.user_id, payment_method, total)
 
@@ -85,11 +90,15 @@ def create_order(
             customer_name=customer.full_name,
             customer_phone=phone,
             delivery_address=effective_address,
+            delivery_latitude=Decimal(str(delivery_latitude)),
+            delivery_longitude=Decimal(str(delivery_longitude)),
+            delivery_distance_km=Decimal(delivery["distance_km"]),
+            delivery_fee=delivery_fee,
             user_id=customer.user_id,
             note=(note or "").strip() or None,
             pickup_date=pickup_date,
             pickup_slot_id=pickup_slot_id,
-            status="confirmed",
+            status="pending",
             payment_method=payment_method,
             payment_status="paid" if payment_method == "wallet" else "unpaid",
             discount_amount=Decimal("0"),
@@ -102,7 +111,6 @@ def create_order(
 
         order_items = _create_order_items(db, order.id, priced_items)
         _save_recipe_snapshots(db, order_items, recipe_rows, priced_items)
-        _deduct_ingredients(order_lines, recipe_rows, locked_ingredients)
 
         if wallet is not None:
             wallet.balance = Decimal(wallet.balance) - total
@@ -118,7 +126,7 @@ def create_order(
             OrderStatusHistory(
                 order_id=order.id,
                 old_status=None,
-                new_status="confirmed",
+                new_status="pending",
                 changed_by=str(customer.user_id),
             )
         )
@@ -261,17 +269,6 @@ def _create_order_items(db: Session, order_id: int, priced_items: list[dict]) ->
     return order_items
 
 
-def _deduct_ingredients(
-    requested: list[tuple],
-    recipe_rows: list[DishIngredient],
-    locked_ingredients: dict[int, Ingredient],
-) -> None:
-    for ingredient_id, required in _ingredient_requirements(requested, recipe_rows).items():
-        ingredient = locked_ingredients[ingredient_id]
-        if ingredient.stock_quantity is not None:
-            ingredient.stock_quantity = Decimal(ingredient.stock_quantity) - required
-
-
 def _normalize_items(items: list[tuple[int, int]]) -> list[tuple[int, int]]:
     if not items:
         raise BadRequestException(message="Đơn hàng phải có ít nhất một món.")
@@ -288,12 +285,14 @@ def _normalize_items(items: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return sorted(merged.items())
 
 
-def _request_hash(pickup_date, slot_id, items, delivery_address, note, payment_method, coupon_code, order_lines=None) -> str:
+def _request_hash(pickup_date, slot_id, items, delivery_address, note, payment_method, coupon_code, order_lines=None, delivery_latitude=None, delivery_longitude=None) -> str:
     payload = {
         "pickup_date": pickup_date.isoformat(),
         "pickup_slot_id": slot_id,
         "items": items,
         "delivery_address": (delivery_address or "").strip(),
+        "delivery_latitude": delivery_latitude,
+        "delivery_longitude": delivery_longitude,
         "note": (note or "").strip(),
         "payment_method": payment_method,
         "coupon_code": (coupon_code or "").strip().upper(),
@@ -422,6 +421,8 @@ def _order_response(order: Order, items: list[OrderItem], subtotal: Decimal) -> 
         "pickup_date": order.pickup_date,
         "pickup_slot_id": order.pickup_slot_id,
         "delivery_address": order.delivery_address,
+        "delivery_distance_km": Decimal(order.delivery_distance_km or 0),
+        "delivery_fee": Decimal(order.delivery_fee or 0),
         "items": [
             {
                 "dish_id": item.dish_id,

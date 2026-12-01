@@ -1,5 +1,6 @@
 import math
 import unicodedata
+from difflib import SequenceMatcher
 from decimal import Decimal
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session, contains_eager, joinedload
@@ -41,6 +42,40 @@ def _normalize_name(value: str) -> str:
     return "".join(char for char in value if unicodedata.category(char) != "Mn").casefold().strip()
 
 
+def _dish_search_score(keyword: str, dish_name: str) -> float:
+    """Rank accent-insensitive matches, including small spelling mistakes."""
+    query = _normalize_name(keyword)
+    name = _normalize_name(dish_name)
+    if not query or not name:
+        return 0.0
+    if query in name:
+        return 1.0
+
+    words = name.split()
+    query_words = query.split()
+    word_scores = []
+    for query_word in query_words:
+        best = 0.0
+        for word in words:
+            if query_word in word:
+                best = 1.0
+                break
+            ratio = SequenceMatcher(None, query_word, word).ratio()
+            # Short words need a stricter threshold to avoid unrelated hits.
+            threshold = 0.82 if len(query_word) <= 3 else 0.68
+            if ratio >= threshold:
+                best = max(best, ratio)
+        word_scores.append(best)
+
+    # Require every search term to have a plausible match; then rank by the
+    # average term similarity so better matches appear first.
+    if not word_scores or min(word_scores) == 0:
+        return 0.0
+    token_score = sum(word_scores) / len(word_scores)
+    phrase_score = SequenceMatcher(None, query, name).ratio()
+    return max(token_score, phrase_score * 0.9)
+
+
 def _extract_admin_identifier(admin_user) -> str | None:
     if admin_user is None:
         return None
@@ -77,16 +112,21 @@ def search_dishes(
     limit_num = min(50, max(1, limit_num))
 
     query = db.query(Dish).filter(Dish.is_available.is_(True))
-    if menu_date is not None:
-        query = query.join(DailyMenu, DailyMenu.dish_id == Dish.id).filter(DailyMenu.menu_date == menu_date).distinct()
     if clean_keyword:
-        # Escape SQL LIKE metacharacters so user input is treated literally.
-        escaped = clean_keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.filter(Dish.name.ilike(f"%{escaped}%", escape="\\"))
-    total_items = query.count()
+        scored_items = [
+            (dish, _dish_search_score(clean_keyword, dish.name))
+            for dish in query.order_by(Dish.id).all()
+        ]
+        scored_items = [(dish, score) for dish, score in scored_items if score > 0]
+        scored_items.sort(key=lambda item: (-item[1], item[0].id))
+        total_items = len(scored_items)
+        start = (page_num - 1) * limit_num
+        page_items = [dish for dish, _score in scored_items[start : start + limit_num]]
+    else:
+        total_items = query.count()
+        start = (page_num - 1) * limit_num
+        page_items = query.order_by(Dish.id).offset(start).limit(limit_num).all()
     total_pages = math.ceil(total_items / limit_num) if total_items else 0
-    start = (page_num - 1) * limit_num
-    page_items = query.order_by(Dish.id).offset(start).limit(limit_num).all()
     page_remaining = {}
     if menu_date is not None and page_items:
         page_remaining = {row["dish_id"]: row for row in get_remaining_by_date(db, menu_date, dish_ids={dish.id for dish in page_items})}
@@ -125,7 +165,8 @@ def search_dishes(
                 "category_id": dish.category_id,
                 "category_name": dish.category.name if dish.category else None,
                 "remaining_quantity": page_remaining.get(dish.id, {}).get("remaining_quantity"),
-                "is_sold_out": page_remaining.get(dish.id, {}).get("remaining_quantity") == 0 if menu_date is not None else False,
+                "is_in_daily_menu": dish.id in page_remaining if menu_date is not None else None,
+                "is_sold_out": page_remaining.get(dish.id, {}).get("remaining_quantity") == 0 if dish.id in page_remaining else False,
             }
             for dish in page_items
         ],

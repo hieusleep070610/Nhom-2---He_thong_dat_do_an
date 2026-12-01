@@ -71,3 +71,15 @@
   font-size: 12px;
   color: #6b7280;
 }
+
+.inventory-receipt-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .inventory-receipt-form {
+    grid-template-columns: 1fr;
+  }
+}

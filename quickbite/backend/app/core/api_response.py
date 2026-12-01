@@ -23,9 +23,16 @@ def normalize_api_response(path: str, payload, status_code: int = 200) -> dict:
         return payload
 
     message = payload.get("message", "Thành công") if isinstance(payload, dict) else "Thành công"
-    if isinstance(payload, dict) and payload.get("status") == "success":
+    # Search endpoints return a domain object that contains its own `data`
+    # list plus pagination metadata. Keep that object intact inside the API
+    # envelope instead of accidentally unwrapping and discarding the metadata.
+    if isinstance(payload, dict) and payload.get("success") is True:
+        data = payload
+    elif isinstance(payload, dict) and payload.get("status") == "success":
         payload = payload.get("data", payload)
-    data = payload.get("data", payload) if isinstance(payload, dict) else payload
+        data = payload
+    else:
+        data = payload.get("data", payload) if isinstance(payload, dict) else payload
     return {
         "statusCode": status_code,
         "error": None,

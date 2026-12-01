@@ -20,12 +20,11 @@
         <article class="inventory-metric"><span>Hết hàng</span><strong id="ingredientEmpty">—</strong></article>
       </section>
       <section id="inventoryAlertSection" class="inventory-alert-box" aria-live="polite" hidden></section>
-      <section id="ingredientFormPanel" class="admin-section card" aria-labelledby="ingredientFormTitle" hidden><div class="admin-section-heading"><div><h2 id="ingredientFormTitle">Thêm nguyên liệu</h2><p>Nhập lượng tồn hiện tại và ngưỡng cảnh báo.</p></div></div>
+      <section id="ingredientFormPanel" class="admin-section card" aria-labelledby="ingredientFormTitle" hidden><div class="admin-section-heading"><div><h2 id="ingredientFormTitle">Thêm nguyên liệu</h2><p>Lượng tồn chỉ thay đổi qua phiếu nhập và xuất theo đơn để lưu lịch sử.</p></div></div>
         <form id="ingredientForm" class="admin-form-grid">
           <input type="hidden" id="ingredientId">
           <label class="form-group">Tên nguyên liệu<input id="ingredientName" maxlength="100" required placeholder="Ví dụ: Gạo tấm"></label>
           <label class="form-group">Đơn vị<input id="ingredientUnit" maxlength="20" required placeholder="kg, lít, gói"></label>
-          <label class="form-group">Số lượng tồn<input id="ingredientStock" type="number" min="0" step="0.001" required placeholder="0"></label>
           <label class="form-group">Cảnh báo khi còn dưới<input id="ingredientMin" type="number" min="0" step="0.001" required value="0"></label>
           <div class="admin-form-actions admin-form-wide"><button id="ingredientSubmit" class="btn btn-primary" type="submit">Thêm nguyên liệu</button><button id="ingredientCancel" class="btn btn-secondary" type="button">Hủy</button></div>
         </form><p id="ingredientMessage" class="admin-inline-message" role="status" hidden></p>

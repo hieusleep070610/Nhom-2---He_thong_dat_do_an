@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
 from decimal import Decimal
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -15,33 +14,46 @@ class InventoryItemResponse(BaseModel):
     is_active: bool
     is_low_stock: bool
     deficit_quantity: Decimal
+    unit_cost: Decimal | None = None
     warning: str | None = None
 
 
 class RestockRequest(BaseModel):
     quantity: Decimal = Field(..., gt=0, description="Số lượng nhập thêm (> 0)")
+    unit_cost: Decimal = Field(..., gt=0, description="Đơn giá nhập trên một đơn vị")
+    supplier_name: str | None = Field(default=None, max_length=150)
     note: str | None = Field(default=None, max_length=255)
 
 
 class RestockResponse(InventoryItemResponse):
-    action: Literal["restock"] = "restock"
+    transaction_id: int
+    action: str = "restock"
     previous_stock: Decimal
     delta_quantity: Decimal
+    total_cost: Decimal
+    supplier_name: str | None = None
     note: str | None = None
 
 
-class AdjustStockRequest(BaseModel):
-    mode: Literal["set", "delta"] = Field(
-        default="set",
-        description="'set': đặt trực tiếp tồn kho mới; 'delta': cộng/trừ chênh lệch",
-    )
-    quantity: Decimal = Field(..., description="Số lượng tồn mới (>= 0) hoặc lượng chênh lệch")
-    reason: str | None = Field(default=None, max_length=255)
+class InventoryTransactionResponse(BaseModel):
+    id: int
+    ingredient_id: int
+    ingredient_name: str
+    movement_type: str
+    quantity_delta: Decimal
+    stock_before: Decimal
+    stock_after: Decimal
+    unit_cost: Decimal | None = None
+    total_cost: Decimal | None = None
+    supplier_name: str | None = None
+    note: str | None = None
+    order_id: int | None = None
+    actor_name: str | None = None
+    created_at: datetime
 
 
-class AdjustStockResponse(InventoryItemResponse):
-    action: Literal["adjust"] = "adjust"
-    mode: Literal["set", "delta"]
-    previous_stock: Decimal
-    delta_quantity: Decimal
-    reason: str | None = None
+class InventoryTransactionPage(BaseModel):
+    items: list[InventoryTransactionResponse]
+    total: int
+    page: int
+    limit: int

@@ -3,7 +3,7 @@ const timeSlots = document.getElementById("time-slots");
 const slotStatus = document.getElementById("slot-status");
 const pickupSummary = document.getElementById("pickup-summary");
 const confirmButton = document.getElementById("btn-confirm");
-const state = { slotId: null, slotLabel: "", slots: [], remaining: {}, loading: false, wallet: null, customer: null, notice: "" };
+const state = { slotId: null, slotLabel: "", slots: [], remaining: {}, loading: false, wallet: null, customer: null, notice: "", deliveryMap: null, deliveryMarker: null, deliveryPoint: null, deliveryQuote: null, quoteRequestId: 0 };
 const PENDING_ORDER_KEY = "foodie_pending_order";
 
 function todayString(date = new Date()) {
@@ -31,9 +31,10 @@ function slotIsPast(slot) {
 function renderSummary() {
   const cart = cartNow();
   const subtotal = cart.reduce((sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 0), 0);
+  const shipping = Number(state.deliveryQuote?.delivery_fee || 0);
   document.getElementById("checkout-subtotal").textContent = money(subtotal);
-  document.getElementById("checkout-shipping").textContent = money(0);
-  document.getElementById("checkout-total").textContent = money(subtotal);
+  document.getElementById("checkout-shipping").textContent = state.deliveryQuote ? money(shipping) : "Chọn vị trí";
+  document.getElementById("checkout-total").textContent = money(subtotal + shipping);
   document.getElementById("checkout-lines").innerHTML = cart.length ? cart.map((item) => `
     <article class="ck-line"><div class="cart-thumb ${item.tone === "green" ? "art-green" : "art-peach"}">${item.image_url ? `<img class="cart-dish-image" src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">` : '<div class="no-image no-image--compact" role="img" aria-label="No image"><span aria-hidden="true">▧</span><small>No image</small></div>'}</div>
       <div><strong>${escapeHtml(item.name)} × ${Number(item.qty) || 0}</strong><small>Size ${escapeHtml(({small:"nhỏ",medium:"vừa",large:"lớn"})[item.size] || "vừa")}</small>${item.toppings?.length ? `<small>${escapeHtml(item.toppings.join(" · "))}</small>` : ""}<small class="ck-remaining" hidden></small><span>${money(Number(item.unitPrice || 0) * Number(item.qty || 0))}</span></div>
@@ -42,6 +43,50 @@ function renderSummary() {
     const fallback = document.createElement("div"); fallback.className = "no-image no-image--compact"; fallback.setAttribute("role", "img"); fallback.setAttribute("aria-label", "No image"); fallback.innerHTML = '<span aria-hidden="true">▧</span><small>No image</small>'; image.replaceWith(fallback);
   }, { once: true }));
   renderSlots();
+}
+async function loadDeliveryMap() {
+  const status = document.getElementById("delivery-location-status");
+  if (!window.L) { status.textContent = "Không tải được bản đồ. Vui lòng tải lại trang."; return; }
+  try {
+    const store = await api.get("/delivery/store-location");
+    if (!store.configured) { status.textContent = "Cửa hàng chưa cấu hình vị trí giao hàng. Vui lòng liên hệ quản trị viên."; return; }
+    state.deliveryMap = L.map("delivery-map").setView([store.latitude, store.longitude], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(state.deliveryMap);
+    L.marker([store.latitude, store.longitude], { title: "Vị trí cửa hàng" }).addTo(state.deliveryMap).bindPopup("Cửa hàng");
+    state.deliveryMap.on("click", (event) => {
+      state.deliveryPoint = { latitude: event.latlng.lat, longitude: event.latlng.lng };
+      if (state.deliveryMarker) state.deliveryMarker.setLatLng(event.latlng);
+      else {
+        state.deliveryMarker = L.marker(event.latlng, { draggable: true, title: "Điểm giao hàng" }).addTo(state.deliveryMap);
+        state.deliveryMarker.on("dragend", (dragEvent) => {
+          const point = dragEvent.target.getLatLng();
+          state.deliveryPoint = { latitude: point.lat, longitude: point.lng };
+          refreshDeliveryQuote();
+        });
+      }
+      status.textContent = `Đã chọn vị trí · ${event.latlng.lat.toFixed(5)}, ${event.latlng.lng.toFixed(5)}`;
+      refreshDeliveryQuote();
+    });
+    status.textContent = "Chạm hoặc nhấp vào bản đồ để ghim điểm giao hàng.";
+  } catch (error) { status.textContent = error.message || "Không tải được vị trí cửa hàng."; }
+}
+async function refreshDeliveryQuote() {
+  const requestId = ++state.quoteRequestId;
+  state.deliveryQuote = null;
+  renderSummary();
+  if (!state.deliveryPoint || !cartNow().length || !getToken()) return;
+  const status = document.getElementById("delivery-location-status");
+  status.textContent = "Đang tính quãng đường và phí giao hàng…";
+  try {
+    const quote = await api.post("/delivery/quote", { ...state.deliveryPoint, servings: totalServings() });
+    if (requestId !== state.quoteRequestId) return;
+    state.deliveryQuote = quote;
+    status.textContent = `${quote.message} Quãng đường ${Number(quote.distance_km).toLocaleString("vi-VN")} km.`;
+  } catch (error) {
+    if (requestId !== state.quoteRequestId) return;
+    status.textContent = error.message || "Không tính được phí giao hàng.";
+  }
+  renderSummary();
 }
 function renderSlots() {
   const validSlots = state.slots.filter((slot) => slot.is_active && !slot.is_full && !slotIsPast(slot)
@@ -213,8 +258,11 @@ confirmButton.addEventListener("click", async () => {
     items: cart.map((item) => ({ dish_id: Number(item.dish_id), quantity: Number(item.qty), toppings: item.toppings || [], size: ["small", "medium", "large"].includes(item.size) ? item.size : "medium" })),
     payment_method: paymentMethod,
     delivery_address: deliveryAddress,
+    delivery_latitude: state.deliveryPoint?.latitude,
+    delivery_longitude: state.deliveryPoint?.longitude,
     note: document.getElementById("checkout-note").value.trim() || null,
   };
+  if (!state.deliveryPoint || !state.deliveryQuote) { showToast("Hãy ghim điểm giao hàng và chờ hệ thống tính phí trước khi đặt.", "error"); return; }
   confirmButton.disabled = true;
   const originalText = confirmButton.textContent;
   confirmButton.textContent = "Đang tạo đơn…";
@@ -249,7 +297,8 @@ confirmButton.addEventListener("click", async () => {
     confirmButton.textContent = originalText;
   }
 });
-window.addEventListener("storage", (event) => { if (event.key === "foodie_cart") renderSummary(); });
+window.addEventListener("storage", (event) => { if (event.key === "foodie_cart") { renderSummary(); refreshDeliveryQuote(); } });
 renderSummary();
 loadDateData();
 loadCustomerAndWallet();
+loadDeliveryMap();

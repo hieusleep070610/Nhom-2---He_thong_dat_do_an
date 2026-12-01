@@ -12,7 +12,7 @@ const txnCode = (o) => `${o.payment_method === "cod" ? "COD" : "TXN"}-${o.id}`;
 const methodLabel = (m) => (m === "wallet" ? "Ví Foodie" : m === "cod" ? "Tiền mặt (COD)" : m || "—");
 
 const ORDER_STATUS_VI = {
-  pending: "Chờ xác nhận",
+  pending: "Chờ bếp xác nhận",
   confirmed: "Đã xác nhận",
   preparing: "Đang chuẩn bị",
   ready: "Sẵn sàng nhận",

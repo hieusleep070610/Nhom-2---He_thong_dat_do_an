@@ -48,15 +48,18 @@
         <h3>Danh mục</h3>
         <div id="menu-category-options"><label><input type="radio" name="menu-category" data-menu-category value="" checked> Tất cả danh mục</label></div>
         <h3>Khoảng giá</h3>
-        <p class="menu-price" id="menu-price-label">20.000đ — 100.000đ</p>
-        <input id="menu-price" type="range" min="20000" max="100000" step="1000" value="100000">
+        <div class="menu-price-inputs">
+          <label for="menu-price-min">Từ</label>
+          <input id="menu-price-min" type="number" min="0" step="1000" inputmode="numeric" placeholder="Không giới hạn" aria-label="Giá tối thiểu">
+          <label for="menu-price-max">Đến</label>
+          <input id="menu-price-max" type="number" min="0" step="1000" inputmode="numeric" placeholder="Không giới hạn" aria-label="Giá tối đa">
+        </div>
         <button class="menu-clear" id="menu-clear" type="button">Xóa bộ lọc</button>
       </aside>
       <section>
         <div class="menu-tools">
           <label class="menu-find">
-            <input id="menu-search" type="search" placeholder="Tìm món bạn yêu thích..." aria-label="Tìm món bạn yêu thích">
-            <div id="menu-suggestions" class="menu-suggestions" role="listbox" hidden></div>
+            <input id="menu-search" type="search" placeholder="Tìm món bạn yêu thích..." aria-label="Tìm món bạn yêu thích" autocomplete="off">
           </label>
           <label class="menu-sort">Sắp xếp:
             <select id="menu-sort">

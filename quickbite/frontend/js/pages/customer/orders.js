@@ -1,9 +1,9 @@
 const ORDER_STATUS_META = {
-  pending: { label: "Chờ xác nhận", tone: "pending" },
+  pending: { label: "Chờ bếp xác nhận", tone: "pending" },
   confirmed: { label: "Đã xác nhận", tone: "confirmed" },
   preparing: { label: "Đang chuẩn bị", tone: "preparing" },
   ready: { label: "Sẵn sàng nhận", tone: "ready" },
-  completed: { label: "Hoàn tất", tone: "completed" },
+  completed: { label: "Đã nhận hàng", tone: "completed" },
   cancelled: { label: "Đã hủy", tone: "cancelled" },
 };
 
@@ -40,6 +40,11 @@ function getStatusBadge(status) {
     tone: "default",
   };
   return `<span class="order-badge order-badge--${escapeHtml(meta.tone)}">${escapeHtml(meta.label)}</span>`;
+}
+
+function paymentStatusLabel(status) {
+  const labels = { paid: "Đã thanh toán", unpaid: "Chưa thanh toán", refunded: "Đã hoàn tiền", refund_pending: "Đang chờ hoàn tiền" };
+  return labels[String(status || "unpaid").toLowerCase()] || "Chưa xác định thanh toán";
 }
 
 function syncFilterControls() {
@@ -156,6 +161,7 @@ function renderList() {
               <div class="order-card__meta">
                 <span>Đặt lúc: <strong>${escapeHtml(createdText)}</strong></span>
                 <span>Ngày nhận: <strong>${pickupText}</strong>${slotText ? ` · ${slotText}` : ""}</span>
+                <span>Thanh toán: <strong>${escapeHtml(paymentStatusLabel(order.payment_status))}</strong></span>
               </div>
 
               <div class="order-card__actions">
@@ -167,6 +173,7 @@ function renderList() {
                   Xem chi tiết
                 </button>
                 ${["pending", "confirmed"].includes(order.status) ? `<button type="button" class="orders-btn orders-btn--ghost btn-cancel-order" data-order-id="${escapeHtml(order.id)}" data-order-code="${escapeHtml(order.code || `#${order.id}`)}">Hủy đơn</button>` : ""}
+                ${order.status === "ready" ? `<button type="button" class="orders-btn orders-btn--primary btn-confirm-received" data-order-id="${escapeHtml(order.id)}" data-order-code="${escapeHtml(order.code || `#${order.id}`)}">Xác nhận đã nhận hàng</button>` : ""}
               </div>
             </article>
           `;
@@ -307,6 +314,14 @@ function renderOrderDetail(detail) {
         <strong>${escapeHtml(detail.customer_phone || "—")}</strong>
       </div>
       <div class="detail-row">
+        <span>Địa chỉ giao hàng</span>
+        <strong>${escapeHtml(detail.delivery_address || "—")}</strong>
+      </div>
+      <div class="detail-row">
+        <span>Thanh toán</span>
+        <strong>${escapeHtml(paymentStatusLabel(detail.payment_status))}</strong>
+      </div>
+      <div class="detail-row">
         <span>Ngày & khung giờ nhận</span>
         <strong>${escapeHtml(detail.pickup_date || "—")}${
           detail.pickup_slot_id ? ` · Slot #${escapeHtml(detail.pickup_slot_id)}` : ""
@@ -325,6 +340,14 @@ function renderOrderDetail(detail) {
     <h3 class="order-detail-section-title">Danh sách món</h3>
     ${itemsHtml}
 
+    <div class="order-detail-total">
+      <span>Quãng đường giao hàng</span>
+      <strong>${Number(detail.delivery_distance_km || 0).toLocaleString("vi-VN")} km</strong>
+    </div>
+    <div class="order-detail-total">
+      <span>Phí giao hàng</span>
+      <strong>${formatMoney(detail.delivery_fee ?? 0)}</strong>
+    </div>
     <div class="order-detail-total">
       <span>Tổng thanh toán</span>
       <strong>${formatMoney(detail.total_amount ?? 0)}</strong>
@@ -380,6 +403,24 @@ searchEl.addEventListener("input", (event) => {
 });
 
 listEl.addEventListener("click", (event) => {
+  const receivedBtn = event.target.closest(".btn-confirm-received");
+  if (receivedBtn) {
+    const orderId = receivedBtn.dataset.orderId;
+    const orderCode = receivedBtn.dataset.orderCode || `#${orderId}`;
+    if (!window.confirm(`Xác nhận bạn đã nhận đơn ${orderCode}? Đơn sẽ chuyển sang hoàn tất và ghi nhận đã thanh toán.`)) return;
+    receivedBtn.disabled = true;
+    receivedBtn.textContent = "Đang xác nhận…";
+    api.post(`/orders/${encodeURIComponent(orderId)}/confirm-received`, {})
+      .then(() => {
+        showToast("Đã xác nhận nhận hàng và thanh toán.", "success");
+        loadOrders();
+      })
+      .catch((error) => {
+        showToast(error.message || "Không thể xác nhận nhận hàng.", "error");
+        loadOrders();
+      });
+    return;
+  }
   const cancelBtn = event.target.closest(".btn-cancel-order");
   if (cancelBtn) {
     return;

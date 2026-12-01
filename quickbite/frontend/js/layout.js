@@ -144,10 +144,6 @@ function renderLayout() {
         <img src="${root}assets/images/logo.png" alt="" width="40" height="40">
         <span class="fd-logo-name">QuickBite</span>
       </a>
-      <label class="fd-search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 16.5 20 20.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <input type="search" placeholder="Tìm món ăn, nhà hàng..." aria-label="Tìm món ăn, nhà hàng">
-      </label>
       <button class="fd-nav-toggle" type="button" aria-expanded="false" aria-controls="app-navigation">
         <span class="sr-only">Mở điều hướng</span>
         <span aria-hidden="true">☰</span>

@@ -8,7 +8,7 @@ Static HTML, CSS, and JavaScript frontend. No build step is required.
 2. Open `index.html` with VS Code Live Server (or another local HTTP server). Avoid `file://` URLs because browser origin and CORS behavior differs.
 3. If the API is hosted elsewhere, update `js/config/config.js`. The current default is `http://127.0.0.1:8000/api`.
 
-Customer pages are wired to the backend for sign-in/register, profile, dish browsing, cart, wallet, checkout, and order history. Axios is loaded from jsDelivr, so the browser needs network access to load it. Admin and kitchen pages are presentation-only placeholders; they do not provide live inventory or order-management screens.
+Customer pages are wired to the backend for sign-in/register, profile, dish browsing, cart, wallet, checkout, and order history. Axios is loaded from jsDelivr, so the browser needs network access to load it. Admin pages manage catalog, users, recipes, inventory receipts, recipe cost estimates, and stock movement history through the API. Kitchen pages use the backend order queue and status endpoints.
 
 ## Customer order flow
 
@@ -20,5 +20,5 @@ Customer pages are wired to the backend for sign-in/register, profile, dish brow
 ## Current limits
 
 - Categories and ratings are not supplied by the backend, so those fake filters are omitted. Search, price range, and price sorting use actual dish data.
-- Coupon codes, cash-on-delivery, bank payment, wallet top-up, and live admin/kitchen screens are not implemented.
+- Coupon codes, bank payment, wallet top-up, supplier directory management, and manual stock adjustments are not implemented. Inventory receipts record an optional supplier name and update the moving weighted-average unit cost used in recipe estimates.
 - Run the frontend through HTTP and set an appropriate `CORS_ORIGINS` value in the backend `.env`.

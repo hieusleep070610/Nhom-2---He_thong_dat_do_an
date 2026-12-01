@@ -63,13 +63,21 @@ if (sideEl) {
     ["orders", "Đơn hàng", "orders.html"],
     ["payments", "Thanh toán", "payments.html"],
     ["users", "Người dùng", "users.html"],
+    ["delivery", "Vị trí cửa hàng", "delivery.html"],
   ];
   const page = document.body.dataset.adminPage || "dashboard";
   const shell = document.querySelector(".admin-shell");
   if (!shell) return;
   const side = shell.querySelector(".admin-side");
   if (side) {
-    side.innerHTML = `<a class="admin-brand" href="index.html"><strong>foodie</strong><small>QUẢN TRỊ HỆ THỐNG</small></a><nav class="admin-nav" aria-label="Quản trị">${pages.map(([key, label, href], index) => `<a href="${href}" class="${page === key ? "is-active" : ""}"><span>${String(index + 1).padStart(2, "0")}</span>${label}</a>`).join("")}</nav><div class="admin-branch"><small>CHI NHÁNH</small><strong>Foodie · Quận 1</strong><span>12 Nguyễn Huệ, TP. HCM</span><small class="admin-privacy">Phiên quản trị được bảo mật</small><button class="admin-logout" id="adminLogout" type="button"><span aria-hidden="true">↪</span> Đăng xuất</button></div>`;
+    side.innerHTML = `<a class="admin-brand" href="index.html"><strong>foodie</strong><small>QUẢN TRỊ HỆ THỐNG</small></a><nav class="admin-nav" aria-label="Quản trị">${pages.map(([key, label, href], index) => `<a href="${href}" class="${page === key ? "is-active" : ""}"><span>${String(index + 1).padStart(2, "0")}</span>${label}</a>`).join("")}</nav><div class="admin-branch"><small>CHI NHÁNH</small><strong id="adminStoreName">Cửa hàng</strong><span id="adminStoreAddress">Số 310/3, Ngọc Đại, Đại Mỗ, Hà Nội</span><small class="admin-privacy">Phiên quản trị được bảo mật</small><button class="admin-logout" id="adminLogout" type="button"><span aria-hidden="true">↪</span> Đăng xuất</button></div>`;
+    fetch(`${CONFIG.API_BASE_URL}/delivery/store-location`).then((response) => response.json()).then((payload) => {
+      const store = payload?.statusCode ? payload.data : payload;
+      if (store?.configured) {
+        side.querySelector("#adminStoreName").textContent = "Vị trí cửa hàng đã lưu";
+        side.querySelector("#adminStoreAddress").textContent = store.address;
+      }
+    }).catch(() => {});
     side.querySelector("#adminLogout").addEventListener("click", () => {
       window.AdminUI.open({
         title: "Đăng xuất khỏi trang quản trị?",

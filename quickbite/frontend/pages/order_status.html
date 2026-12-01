@@ -9,14 +9,13 @@
 <body>
   <header class="topbar">
     <div class="brand"><a class="brand-logo" href="kitchen_orders.html">Foodie</a><span class="brand-title">KHU VỰC BẾP</span></div>
-    <nav class="topbar-nav" aria-label="Điều hướng khu vực bếp"><a href="kitchen_orders.html">Hàng đợi</a><a href="order_detail.html">Chi tiết chế biến</a><a href="order_status.html" aria-current="page">Lịch sử</a></nav>
   </header>
   <main class="app-container">
     <aside class="sidebar"><div class="sidebar-top"><div class="menu-category-label">BẾP</div><div class="nav-menu"><a href="kitchen_orders.html" class="nav-item">Hàng đợi bếp</a><a href="order_detail.html" class="nav-item">Chi tiết chế biến</a><a href="order_status.html" class="nav-item active">Lịch sử chế biến</a></div></div><div class="sidebar-bottom"><button class="kitchen-logout" type="button" data-kitchen-logout><span aria-hidden="true">↪</span> Đăng xuất</button></div></aside>
     <section class="content main-context">
       <section class="page-header"><div><h1 class="page-title">Lịch sử chế biến</h1><p class="page-description">Tra cứu đơn theo ngày và xem từng lần đổi trạng thái.</p></div><div class="kitchen-filters"><label for="historyDate">Ngày nhận:</label><input id="historyDate" type="date"><button id="historyRefresh" class="btn-secondary-outline" type="button">Tải lại</button></div></section>
       <div id="historyFeedback" class="kitchen-feedback" role="status" aria-live="polite"></div>
-      <section class="table-card"><div class="queue-tabs" id="historyTabs"><button type="button" class="tab-active" data-status="all">Tất cả</button><button type="button" class="tab-inactive" data-status="preparing">Đang chuẩn bị</button><button type="button" class="tab-inactive" data-status="ready">Sẵn sàng nhận</button><button type="button" class="tab-inactive" data-status="completed">Hoàn tất</button><button type="button" class="tab-inactive" data-status="cancelled">Đã hủy</button></div><div id="historyList" class="kitchen-history-list"><div class="kitchen-empty">Đang tải lịch sử…</div></div></section>
+      <section class="table-card"><div class="queue-tabs" id="historyTabs"><button type="button" class="tab-active" data-status="all">Tất cả</button><button type="button" class="tab-inactive" data-status="pending">Chờ bếp xác nhận</button><button type="button" class="tab-inactive" data-status="confirmed">Đã xác nhận</button><button type="button" class="tab-inactive" data-status="preparing">Đang chuẩn bị</button><button type="button" class="tab-inactive" data-status="ready">Sẵn sàng nhận</button><button type="button" class="tab-inactive" data-status="completed">Hoàn tất</button><button type="button" class="tab-inactive" data-status="cancelled">Đã hủy</button></div><div id="historyList" class="kitchen-history-list"><div class="kitchen-empty">Đang tải lịch sử…</div></div></section>
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>

@@ -63,10 +63,10 @@ def update_kitchen_order_status(
     db: Session = Depends(get_db),
 ):
     new_status = payload.new_status.strip().lower()
-    if new_status not in {"preparing", "ready", "completed"}:
+    if new_status not in {"preparing", "ready"}:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Bếp chỉ được chuyển đơn sang đang chuẩn bị, sẵn sàng nhận hoặc hoàn tất.",
+            detail="Bếp chỉ được chuyển đơn sang đang chuẩn bị hoặc sẵn sàng nhận. Khách hàng xác nhận khi đã nhận hàng.",
         )
     order = update_order_status(
         db=db,

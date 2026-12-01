@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vị trí giao hàng · QuickBite</title>
+  <link rel="stylesheet" href="../../css/common/style.css"><link rel="stylesheet" href="../../css/admin/menu.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+</head>
+<body data-admin-page="delivery"><div class="admin-shell"><aside class="admin-side"></aside><main class="admin-main">
+  <header class="admin-page-heading"><div><p class="admin-eyebrow">QUẢN TRỊ · GIAO HÀNG</p><h1>Vị trí cửa hàng</h1><p>Ghim vị trí xuất phát để tính quãng đường và phí giao hàng.</p></div></header>
+  <section class="admin-section card" style="max-width:900px">
+    <form id="deliveryStoreForm" class="admin-form-grid">
+      <label class="form-group admin-form-wide">Địa chỉ cửa hàng<input id="storeAddress" maxlength="500" required placeholder="Nhập địa chỉ cửa hàng"></label>
+      <label class="form-group">Vĩ độ<input id="storeLatitude" type="number" step="any" min="-90" max="90" required></label>
+      <label class="form-group">Kinh độ<input id="storeLongitude" type="number" step="any" min="-180" max="180" required></label>
+      <div id="store-map" class="admin-form-wide" style="height:360px;border-radius:12px;overflow:hidden"></div>
+      <p class="admin-form-wide" id="storeLocationMessage" role="status">Chạm vào bản đồ để ghim vị trí cửa hàng.</p>
+      <div class="admin-form-actions admin-form-wide"><button class="btn btn-primary" type="submit">Lưu vị trí cửa hàng</button></div>
+    </form>
+  </section>
+</main></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script><script src="../../js/config/config.js"></script><script src="../../js/pages/admin/ui.js"></script><script src="../../js/pages/admin/shell.js"></script><script src="../../js/pages/admin/delivery.js"></script>
+</body></html>

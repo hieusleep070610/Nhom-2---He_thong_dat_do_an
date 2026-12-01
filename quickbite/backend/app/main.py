@@ -12,6 +12,7 @@ from app.routers import (
     auth,
     categories,
     dish,
+    delivery,
     health,
     ingredients,
     inventory,
@@ -58,6 +59,7 @@ app.include_router(health.router, prefix="/api")
 app.include_router(auth.router, prefix="/api")
 app.include_router(dish.router, prefix="/api")
 app.include_router(dish.search_router, prefix="/api")
+app.include_router(delivery.router, prefix="/api")
 app.include_router(ingredients.router, prefix="/api")
 app.include_router(inventory.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")

@@ -1,8 +1,6 @@
 const linesEl = document.getElementById("cart-lines");
 const countEl = document.getElementById("cart-count");
 
-const SHIP_FEE = 15000; // phí giao hàng cố định khi giỏ có món
-
 function dong(value) {
   return Number(value).toLocaleString("vi-VN") + "đ";
 }
@@ -64,11 +62,10 @@ function renderCart() {
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
-  const ship = cart.length ? SHIP_FEE : 0;
   document.getElementById("cart-subtotal").textContent = dong(subtotal);
-  document.getElementById("cart-ship").textContent = dong(ship);
+  document.getElementById("cart-ship").textContent = cart.length ? "Tính ở thanh toán" : dong(0);
   document.getElementById("cart-off").textContent = "- 0đ";
-  document.getElementById("cart-total").textContent = dong(subtotal + ship);
+  document.getElementById("cart-total").textContent = dong(subtotal);
   document.getElementById("cart-checkout").disabled = cart.length === 0;
 }
 

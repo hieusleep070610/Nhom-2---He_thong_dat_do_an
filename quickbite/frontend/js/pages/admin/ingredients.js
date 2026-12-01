@@ -6,7 +6,6 @@ ingredientForm.innerHTML =
   '<input type="hidden" id="ingredientId">' +
   AdminUI.formField({ label: "Tên nguyên liệu", id: "ingredientName", name: "name", placeholder: "Ví dụ: Gạo tấm", required: true, attributes: 'maxlength="100"' }) +
   AdminUI.formField({ label: "Đơn vị", id: "ingredientUnit", name: "unit", placeholder: "kg, lít, gói", required: true, attributes: 'maxlength="20"' }) +
-  AdminUI.formField({ label: "Số lượng tồn", id: "ingredientStock", name: "stock_quantity", type: "number", required: true, attributes: 'min="0" step="0.001"' }) +
   AdminUI.formField({ label: "Cảnh báo khi còn dưới", id: "ingredientMin", name: "min_stock", type: "number", value: "0", required: true, attributes: 'min="0" step="0.001"' }) +
   `<div class="admin-form-actions admin-form-wide">${AdminUI.button({ label: "Thêm nguyên liệu", variant: "primary", type: "submit", attributes: 'id="ingredientSubmit"' })}${AdminUI.button({ label: "Hủy", attributes: 'id="ingredientCancel"' })}</div>`;
 
@@ -54,7 +53,6 @@ function openEditModal(item) {
   document.getElementById("ingredientId").value = item.id;
   document.getElementById("ingredientName").value = item.name;
   document.getElementById("ingredientUnit").value = item.unit;
-  document.getElementById("ingredientStock").value = item.stock_quantity ?? 0;
   document.getElementById("ingredientMin").value = item.min_stock ?? 0;
   document.getElementById("ingredientMessage").hidden = true;
   document.getElementById("ingredientMessage").classList.remove("is-error");
@@ -64,7 +62,7 @@ function openEditModal(item) {
   AdminUI.openNode(
     {
       title: "Sửa nguyên liệu",
-      subtitle: `${item.name} · Tồn hiện tại ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)}`,
+      subtitle: `${item.name} · ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)} · Tồn chỉ thay đổi qua nhập kho / xuất đơn`,
     },
     document.getElementById("ingredientFormPanel"),
   );
@@ -99,7 +97,7 @@ function renderLowStockAlerts() {
           <strong>${safeText(item.name)}</strong>
           <small>Còn ${stock}/${min} ${safeText(item.unit)} · <span class="stock-badge ${isEmpty ? "is-empty" : "is-low"}">${isEmpty ? "Hết hàng" : "Sắp hết"}</span></small>
         </div>
-        ${AdminUI.button({ label: "Cập nhật", attributes: `data-action="edit" data-id="${item.id}"` })}
+        ${AdminUI.button({ label: "Nhập kho", attributes: `data-stock-action="in" data-id="${item.id}"` })}
       </div>
     `;
   }).join("");
@@ -137,11 +135,12 @@ function renderIngredients() {
     const itemStatus = getStockStatus(item);
     const badgeClass = itemStatus === "empty" ? "is-empty" : itemStatus === "low" ? "is-low" : "is-available";
     const badgeText = itemStatus === "empty" ? "Hết hàng" : itemStatus === "low" ? "Sắp hết" : "Đủ hàng";
-    return `<tr><td><strong>${safeText(item.name)}</strong><small class="admin-subcell">NL-${String(item.id).padStart(3, "0")}</small></td><td>${safeText(item.unit)}</td><td>${stock.toLocaleString("vi-VN")}</td><td>${minimum.toLocaleString("vi-VN")}</td><td><span class="stock-badge ${badgeClass}">${badgeText}</span></td><td><div class="action-group">${AdminUI.button({ label: "Nhập kho", attributes: `data-stock-action="in" data-id="${item.id}"` })}${AdminUI.button({ label: "Điều chỉnh", attributes: `data-stock-action="adjust" data-id="${item.id}"` })}${AdminUI.button({ label: "Lịch sử", attributes: `data-stock-action="history" data-id="${item.id}"` })}${AdminUI.button({ label: "Sửa", variant: "edit", attributes: `data-action="edit" data-id="${item.id}"` })}${AdminUI.button({ label: "Xóa", variant: "danger", attributes: `data-action="delete" data-id="${item.id}"` })}</div></td></tr>`;
+    const unitCost = item.unit_cost == null ? "Chưa có giá" : `${Number(item.unit_cost).toLocaleString("vi-VN")}₫/${safeText(item.unit)}`;
+    return `<tr><td><strong>${safeText(item.name)}</strong><small class="admin-subcell">NL-${String(item.id).padStart(3, "0")}</small></td><td>${safeText(item.unit)}</td><td>${stock.toLocaleString("vi-VN")}</td><td>${minimum.toLocaleString("vi-VN")}</td><td>${unitCost}</td><td><span class="stock-badge ${badgeClass}">${badgeText}</span></td><td><div class="action-group">${AdminUI.button({ label: "Nhập kho", attributes: `data-stock-action="in" data-id="${item.id}"` })}${AdminUI.button({ label: "Lịch sử", attributes: `data-stock-action="history" data-id="${item.id}"` })}${AdminUI.button({ label: "Sửa", variant: "edit", attributes: `data-action="edit" data-id="${item.id}"` })}${AdminUI.button({ label: "Xóa", variant: "danger", attributes: `data-action="delete" data-id="${item.id}"` })}</div></td></tr>`;
   });
 
   document.getElementById("ingredientTable").innerHTML = AdminUI.table({
-    headers: ["Nguyên liệu", "Đơn vị", "Tồn kho", "Tối thiểu", "Trạng thái", "Thao tác"],
+    headers: ["Nguyên liệu", "Đơn vị", "Tồn kho", "Tối thiểu", "Giá vốn bình quân", "Trạng thái", "Thao tác"],
     rows: tableRows,
     bodyAttributes: 'id="ingredientTableBody" data-page-body="ingredients"',
   });
@@ -186,6 +185,58 @@ function resetIngredientForm() {
   document.getElementById("ingredientMessage").classList.remove("is-error");
 }
 
+function openReceiptModal(item) {
+  AdminUI.open({
+    title: "Phiếu nhập nguyên liệu",
+    subtitle: `${item.name} · Tồn hiện tại ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)}`,
+    content: `<div class="inventory-receipt-form"><label class="form-group">Số lượng nhập<input id="receiptQuantity" type="number" min="0.001" step="0.001" required></label><label class="form-group">Đơn giá nhập / ${safeText(item.unit)} (₫)<input id="receiptUnitCost" type="number" min="0.01" step="0.01" required></label><label class="form-group">Nhà cung cấp<input id="receiptSupplier" maxlength="150" placeholder="Không bắt buộc"></label><label class="form-group">Ghi chú<input id="receiptNote" maxlength="255" placeholder="Số hóa đơn, lô hàng…"></label></div><div class="admin-modal-note">Phiếu nhập lưu đơn giá thực tế và cập nhật giá vốn bình quân gia quyền. Nếu lượng tồn đầu kỳ chưa có giá, lần nhập này được dùng làm giá vốn khởi tạo ước tính.</div>`,
+    primary: "Ghi phiếu nhập",
+    onPrimary: async (dialog) => {
+      const quantity = Number(dialog.querySelector("#receiptQuantity").value);
+      const unitCost = Number(dialog.querySelector("#receiptUnitCost").value);
+      if (!(quantity > 0) || !(unitCost > 0)) throw new Error("Số lượng và đơn giá nhập phải lớn hơn 0.");
+      await ingredientRequest(`/${item.id}/restock`, {
+        method: "POST",
+        body: JSON.stringify({
+          quantity,
+          unit_cost: unitCost,
+          supplier_name: dialog.querySelector("#receiptSupplier").value.trim() || null,
+          note: dialog.querySelector("#receiptNote").value.trim() || null,
+        }),
+      });
+      await loadIngredients();
+      AdminUI.notify("Đã ghi phiếu nhập và cập nhật giá nhập gần nhất.", "success");
+      return true;
+    },
+  });
+}
+
+async function openInventoryHistory(item) {
+  try {
+    const result = await ingredientRequest(`/${item.id}/transactions?page=1&limit=50`);
+    const typeLabels = { opening: "Tồn đầu kỳ", receipt: "Nhập kho", order_out: "Xuất theo đơn", order_return: "Hoàn theo đơn" };
+    const rows = (result.items || []).map((tx) => {
+      const quantity = Number(tx.quantity_delta);
+      const movement = quantity > 0 ? `+${quantity.toLocaleString("vi-VN")}` : quantity.toLocaleString("vi-VN");
+      const date = tx.created_at ? new Date(tx.created_at).toLocaleString("vi-VN") : "—";
+      const reference = tx.order_id ? `Đơn #${tx.order_id}` : (tx.supplier_name || tx.note || "—");
+      const cost = tx.total_cost == null ? "—" : `${Number(tx.total_cost).toLocaleString("vi-VN")}₫`;
+      return `<tr><td>${safeText(date)}</td><td>${safeText(typeLabels[tx.movement_type] || tx.movement_type)}</td><td>${movement} ${safeText(item.unit)}</td><td>${Number(tx.stock_before).toLocaleString("vi-VN")} → ${Number(tx.stock_after).toLocaleString("vi-VN")}</td><td>${safeText(reference)}</td><td>${cost}</td></tr>`;
+    });
+    const content = rows.length
+      ? AdminUI.table({ headers: ["Thời gian", "Giao dịch", "Số lượng", "Tồn trước → sau", "Tham chiếu", "Giá trị"], rows })
+      : '<div class="admin-state is-empty">Chưa có giao dịch kho cho nguyên liệu này.</div>';
+    AdminUI.open({
+      title: "Lịch sử nhập / xuất",
+      subtitle: `${item.name} · Tồn hiện tại ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)} · Tối đa 50 giao dịch gần nhất`,
+      content,
+      primary: "Đóng",
+    });
+  } catch (error) {
+    AdminUI.open({ title: "Không tải được lịch sử", subtitle: item.name, content: `<div class="admin-modal-note is-error">${safeText(error.message)}</div>`, primary: "Đóng" });
+  }
+}
+
 document.getElementById("addIngredient").addEventListener("click", () => {
   resetIngredientForm();
   AdminUI.openNode(
@@ -200,7 +251,6 @@ document.getElementById("ingredientForm").addEventListener("submit", async (even
   const payload = {
     name: document.getElementById("ingredientName").value.trim(),
     unit: document.getElementById("ingredientUnit").value.trim(),
-    stock_quantity: Number(document.getElementById("ingredientStock").value),
     min_stock: Number(document.getElementById("ingredientMin").value),
   };
   const submit = document.getElementById("ingredientSubmit");
@@ -238,26 +288,8 @@ document.addEventListener("click", async (event) => {
   if (stockButton) {
     const item = ingredients.find((row) => Number(row.id) === Number(stockButton.dataset.id));
     if (!item) return;
-    const action = stockButton.dataset.stockAction;
-    const label =
-      action === "in"
-        ? "Nhập kho nguyên liệu"
-        : action === "adjust"
-          ? "Điều chỉnh kho · Cần phê duyệt"
-          : "Lịch sử nhập / xuất";
-    const note =
-      action === "history"
-        ? "Backend chưa có API nhật ký nhập/xuất, nên lịch sử giao dịch chưa thể tải."
-        : action === "adjust"
-          ? "API hiện chỉ hỗ trợ cập nhật tồn trực tiếp qua nút Sửa. Chưa có quy trình phê duyệt điều chỉnh nên thao tác này đang tạm khóa."
-          : "Backend chưa có API phiếu nhập kho, đơn giá hoặc nhà cung cấp trên nhánh này. Bạn có thể cập nhật nhanh số lượng qua nút Sửa.";
-    AdminUI.open({
-      title: label,
-      subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)}`,
-      content: `<div class="admin-modal-note" role="status">${note}</div><label class="admin-modal-field">${action === "history" ? "Nhật ký" : action === "adjust" ? "Điều chỉnh / Tồn dự kiến" : "Số lượng / Đơn vị"}<span>${action === "history" ? "Chưa có dữ liệu nhật ký từ backend." : "Lưu giao dịch đang tắt cho đến khi backend bổ sung endpoint kho."}</span></label>`,
-      primary: action === "in" ? "Xác nhận nhập kho" : action === "adjust" ? "Yêu cầu phê duyệt" : "Đóng lịch sử",
-      primaryDisabled: true,
-    });
+    if (stockButton.dataset.stockAction === "in") openReceiptModal(item);
+    else if (stockButton.dataset.stockAction === "history") await openInventoryHistory(item);
     return;
   }
 

@@ -4,8 +4,6 @@
 const QB_CART_KEY = typeof CART_KEY !== "undefined" ? CART_KEY : "quickbite_cart";
 const QB_DRAFT_ORDER_KEY = "quickbite_active_order";
 const QB_ORDERS_KEY = "quickbite_orders";
-const QB_SHIP_FEE = 15000;
-const QB_FREE_SHIP_FROM = 150000;
 
 function qbGetCart() {
   if (typeof readCart === "function") {
@@ -66,8 +64,8 @@ function qbSyncCartToProcessingOrder(cart = qbGetCart()) {
     (sum, item) => sum + Number(item.unitPrice || 0) * Number(item.qty || 1),
     0
   );
-  const ship = subtotal > 0 && subtotal < QB_FREE_SHIP_FROM ? QB_SHIP_FEE : 0;
-  const totalAmount = subtotal + ship;
+  const ship = 0; // Phí giao hàng được báo ở checkout sau khi khách ghim vị trí.
+  const totalAmount = subtotal;
 
   let draft = null;
   try {
@@ -90,6 +88,7 @@ function qbSyncCartToProcessingOrder(cart = qbGetCart()) {
       items: [],
       subtotal: 0,
       ship: 0,
+      delivery_fee_pending: true,
       total_amount: 0,
     };
   }
@@ -116,6 +115,7 @@ function qbSyncCartToProcessingOrder(cart = qbGetCart()) {
 
   draft.subtotal = subtotal;
   draft.ship = ship;
+  draft.delivery_fee_pending = cart.length > 0;
   draft.total_amount = totalAmount;
   draft.title = draft.items.length
     ? `${draft.code} — ${draft.items.map((i) => `${i.item_name} ×${i.quantity}`).join(", ")}`

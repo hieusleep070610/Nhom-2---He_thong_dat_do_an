@@ -19,6 +19,8 @@ class OrderCreate(BaseModel):
     coupon_code: str | None = Field(default=None, max_length=40)
     payment_method: Literal["wallet", "cod"] = "wallet"
     delivery_address: str | None = Field(default=None, max_length=500)
+    delivery_latitude: float = Field(..., ge=-90, le=90)
+    delivery_longitude: float = Field(..., ge=-180, le=180)
     note: str | None = Field(default=None, max_length=200)
 
 
@@ -40,6 +42,8 @@ class CreatedOrderResponse(BaseModel):
     subtotal: Decimal
     discount: Decimal
     total_amount: Decimal
+    delivery_distance_km: Decimal
+    delivery_fee: Decimal
     pickup_date: date
     pickup_slot_id: int
     delivery_address: str
@@ -70,6 +74,9 @@ class OrderSummaryResponse(BaseModel):
     code: str
     status: str
     total_amount: Decimal
+    delivery_distance_km: Decimal = Decimal("0")
+    delivery_fee: Decimal = Decimal("0")
+    payment_status: str = "unpaid"
     pickup_date: date
     pickup_slot_id: int
     created_at: datetime
@@ -78,6 +85,7 @@ class OrderSummaryResponse(BaseModel):
 class OrderDetailResponse(OrderSummaryResponse):
     customer_name: str
     customer_phone: str
+    delivery_address: str | None = None
     note: Optional[str] = None
     updated_at: datetime
     items: List[OrderItemResponse] = []

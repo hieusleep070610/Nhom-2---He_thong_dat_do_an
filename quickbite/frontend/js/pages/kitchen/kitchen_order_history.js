@@ -1,5 +1,5 @@
 const historyState = { date: historyToday(), status: "all", orders: [], expanded: new Set() };
-const historyStatusLabels = { pending: "Chờ tiếp nhận", confirmed: "Đã tiếp nhận", preparing: "Đang chuẩn bị", ready: "Sẵn sàng nhận", completed: "Hoàn tất", cancelled: "Đã hủy / Từ chối" };
+const historyStatusLabels = { pending: "Chờ bếp xác nhận", confirmed: "Đã xác nhận", preparing: "Đang chuẩn bị", ready: "Sẵn sàng nhận", completed: "Hoàn tất", cancelled: "Đã hủy" };
 
 function historyToday() {
   const now = new Date();

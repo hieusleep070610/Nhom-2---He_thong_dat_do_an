@@ -19,11 +19,6 @@
             <div class="search-box-top">
                 <input type="text" id="kitchenSearchInput" class="search-input-top" placeholder="Tìm mã đơn, món...">
             </div>
-            <nav class="topbar-nav" aria-label="Điều hướng khu vực bếp">
-                <a href="kitchen_orders.html" aria-current="page">Hàng đợi</a>
-                <a href="order_detail.html">Chi tiết chế biến</a>
-                <a href="order_status.html">Lịch sử</a>
-            </nav>
         </div>
     </header>
 
@@ -63,7 +58,7 @@
                         <strong class="stat-value" id="statPendingCount">0</strong>
                     </div>
                     <div class="stat-card border-green">
-                        <span class="stat-label">Đã tiếp nhận</span>
+                        <span class="stat-label">Đã xác nhận</span>
                         <strong class="stat-value" id="statConfirmedCount">0</strong>
                     </div>
                     <div class="stat-card border-blue">
@@ -71,7 +66,7 @@
                         <strong class="stat-value" id="statTotalCount">0</strong>
                     </div>
                     <div class="stat-card border-red">
-                        <span class="stat-label">Đã hủy / Từ chối</span>
+                        <span class="stat-label">Đã hủy</span>
                         <strong class="stat-value" id="statCancelledCount">0</strong>
                     </div>
                 </section>
@@ -81,7 +76,7 @@
                 <section class="table-card">
                     <div class="queue-tabs" id="kitchenQueueTabs">
                         <button type="button" class="tab-active" data-status="pending">Đơn mới</button>
-                        <button type="button" class="tab-inactive" data-status="confirmed">Đã tiếp nhận</button>
+                        <button type="button" class="tab-inactive" data-status="confirmed">Đã xác nhận</button>
                         <button type="button" class="tab-inactive" data-status="preparing">Đang chuẩn bị</button>
                         <button type="button" class="tab-inactive" data-status="ready">Sẵn sàng nhận</button>
                         <button type="button" class="tab-inactive" data-status="completed">Hoàn tất</button>
@@ -101,9 +96,9 @@
     <div id="rejectReasonModal" class="reject-modal hidden" aria-hidden="true">
         <div class="reject-modal-backdrop" id="rejectModalBackdrop"></div>
         <div class="reject-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
-            <h3 id="rejectModalTitle">Từ chối đơn hàng</h3>
+            <h3 id="rejectModalTitle">Hủy đơn hàng</h3>
             <p id="rejectModalOrderInfo"></p>
-            <label for="rejectReasonSelect">Lý do từ chối (bắt buộc):</label>
+            <label for="rejectReasonSelect">Lý do hủy (bắt buộc):</label>
             <select id="rejectReasonSelect" required>
                 <option value="">Chọn lý do</option>
                 <option value="Hết nguyên liệu">Hết nguyên liệu</option>
@@ -118,7 +113,7 @@
             <p id="rejectReasonError" class="reject-error"></p>
             <div class="reject-modal-actions">
                 <button type="button" id="cancelRejectBtn" class="btn-secondary-outline">Hủy</button>
-                <button type="button" id="confirmRejectBtn" class="btn-reject">Xác nhận từ chối</button>
+                <button type="button" id="confirmRejectBtn" class="btn-reject">Xác nhận hủy đơn</button>
             </div>
         </div>
     </div>

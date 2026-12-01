@@ -12,6 +12,8 @@ from app.models.user import User
 from app.models.role import Role, UserRole
 from app.models.wallet import WalletModel, WalletTransactionModel
 from app.models.notification import OrderNotification
+from app.models.inventory_transaction import InventoryTransaction
+from app.models.store_setting import StoreSetting
 
 __all__ = [
     "Ingredient",
@@ -33,5 +35,7 @@ __all__ = [
     "UserRole",
     "WalletModel",
     "WalletTransactionModel",
-    "OrderNotification"
+    "OrderNotification",
+    "InventoryTransaction",
+    "StoreSetting",
 ]

@@ -20,6 +20,7 @@ FastAPI + SQLAlchemy + MySQL backend for the Foodie ordering application.
    For an existing database, also apply `sql/migrations/2026_11_20_add_dish_cloudinary_images.sql` once to add Cloudinary image fields to dishes.
    Apply `sql/migrations/2026_11_20_add_dish_categories.sql` once to create dish categories and connect dishes to them.
    Apply `sql/migrations/2026_11_30_add_user_account_status.sql` once to add account lock/unlock status for existing users.
+   Apply `sql/migrations/2026_12_01_add_inventory_cost_and_transactions.sql` once to add ingredient purchase costs and the stock movement ledger. Existing stock is recorded as an opening balance with unknown cost; the first new receipt supplies the latest purchase price.
 4. To load a local sample dataset, select the configured database and run `sql/seed_database.sql`. It adds sample dishes, categories, stock, recipes, menus, pickup slots, quotas, a demo customer, and a wallet. The script is safe to re-run and preserves existing stock quantities and wallet balances. The demo login is `demo@quickbite.local` / `Foodie@123`. To add sample order states for the Admin screens, run `sql/demo_data.sql` after the seed; it creates pending, confirmed, and cancelled examples and reconciles today's reserved quota with the sample orders.
 5. For an existing database, run `sql/migrations/2026_11_26_seed_pickup_slots_and_index_orders.sql` to add any missing sample pickup slots and index orders by pickup date and slot. Run this migration once; its slot inserts are safe to re-run.
 
@@ -33,6 +34,7 @@ Health check: <http://127.0.0.1:8000/api/health>
 ## Order flow
 
 - Register or log in through `/api/auth/register` or `/api/auth/login`; send the returned bearer token on authenticated requests.
+- Delivery fees use the customer pin selected at checkout and the store pin configured by an administrator in **Vị trí cửa hàng**. For an existing database, run `sql/migrations/2026_12_01_add_delivery_distance_and_fee.sql` once, then restart the backend. Orders below 10 km are free. Orders above 10 servings get the first 20 km free, then pay 4,000₫ per additional started kilometer. Other routes from 10 to 50 km cost 15,000₫ for the first 2 km plus 4,000₫ per additional started kilometer. Routes are calculated with OSRM and map tiles are provided by OpenStreetMap.
 - `GET /api/auth/me` returns the saved address. `PUT /api/auth/me` updates it with `{ "address": "..." }`.
 - Roles are seeded with fixed IDs: `1=admin`, `2=kitchen`, `3=customer`. The `roles` and `user_roles` tables are created automatically. Existing users without a role become customers; IDs configured in `ADMIN_USER_IDS` or `KITCHEN_USER_IDS` are assigned their corresponding role. Admins can assign a role with `PUT /api/auth/users/{user_id}/role` and body `{ "role_id": 1|2|3 }`. Admins manage dishes and all orders; kitchen users see the active preparation queue and can move orders to `preparing` or `ready`; customers create and manage their own orders and wallet.
 - Checkout preloads the profile address, lets customers edit and save it, and stores the effective address on the created order. If the checkout field is blank, the saved profile address is used.
@@ -42,6 +44,8 @@ Health check: <http://127.0.0.1:8000/api/health>
 - `POST /api/orders` accepts `pickup_date`, `pickup_slot_id`, dish IDs and quantities, an optional note, and `payment_method: "wallet"` or `"cod"`. The server prices items from the database and atomically reserves capacity and configured recipe stock. Wallet orders are charged immediately; COD orders remain unpaid until collection.
 - Send an `Idempotency-Key` header to safely retry an order request. Wallet top-ups, coupons, and bank payments are not implemented.
 - Orders with recipes require a configured `Ingredient.stock_quantity`; null stock is treated as unavailable. Cancelling an eligible paid order refunds the wallet and restores tracked stock and pickup capacity.
+- Admins receive stock through `POST /api/ingredients/{ingredient_id}/restock` with quantity, unit cost, optional supplier, and note. Order consumption and cancellation returns are stored in the inventory transaction ledger; manual stock adjustments are disabled.
+- Recipe costs use each ingredient's moving weighted-average received unit price multiplied by the recipe quantity for one medium serving. Costs remain unavailable until every recipe ingredient has a received unit price, and exclude packaging, labor, utilities, and waste. For legacy opening stock without a known price, the first receipt is used as an estimated starting value.
 - Customers can read and cancel only their own orders and can access only their own wallet. Administrative dish/menu mutations and staff order transitions require the caller's ID in `ADMIN_USER_IDS`.
 
 ## Tests
