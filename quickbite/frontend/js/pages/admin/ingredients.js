@@ -239,23 +239,96 @@ document.addEventListener("click", async (event) => {
     const item = ingredients.find((row) => Number(row.id) === Number(stockButton.dataset.id));
     if (!item) return;
     const action = stockButton.dataset.stockAction;
-    const label =
-      action === "in"
-        ? "Nhập kho nguyên liệu"
-        : action === "adjust"
-          ? "Điều chỉnh kho · Cần phê duyệt"
-          : "Lịch sử nhập / xuất";
-    const note =
-      action === "history"
-        ? "Backend chưa có API nhật ký nhập/xuất, nên lịch sử giao dịch chưa thể tải."
-        : action === "adjust"
-          ? "API hiện chỉ hỗ trợ cập nhật tồn trực tiếp qua nút Sửa. Chưa có quy trình phê duyệt điều chỉnh nên thao tác này đang tạm khóa."
-          : "Backend chưa có API phiếu nhập kho, đơn giá hoặc nhà cung cấp trên nhánh này. Bạn có thể cập nhật nhanh số lượng qua nút Sửa.";
+    const currentStock = Number(item.stock_quantity || 0);
+    const minStock = Number(item.min_stock || 0);
+    const historyKey = `stock_history_${item.id}`;
+
+    function readHistory() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(historyKey) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function pushHistory(entry) {
+      const next = [entry, ...readHistory()].slice(0, 30);
+      localStorage.setItem(historyKey, JSON.stringify(next));
+    }
+
+    if (action === "history") {
+      const logs = readHistory();
+      const logHtml = logs.length
+        ? `<ul class="admin-history-list">${logs
+            .map(
+              (log) =>
+                `<li><strong>${safeText(log.type)}</strong> · ${safeText(log.deltaText)} · Tồn sau: <strong>${safeText(log.afterText)}</strong> <small>(${safeText(log.time)})</small></li>`,
+            )
+            .join("")}</ul>`
+        : `<p>Chưa có bản ghi giao dịch nào được lưu trên trình duyệt này cho nguyên liệu hiện tại.</p>`;
+
+      AdminUI.open({
+        title: "Lịch sử nhập / xuất",
+        subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${currentStock.toLocaleString("vi-VN")} ${safeText(item.unit)}`,
+        content: logHtml,
+        primary: "Đóng",
+        onPrimary: () => true,
+      });
+      return;
+    }
+
+    if (action === "in") {
+      AdminUI.open({
+        title: "Nhập kho nguyên liệu",
+        subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${currentStock.toLocaleString("vi-VN")} ${safeText(item.unit)}`,
+        content: `
+          <label class="admin-modal-field">
+            Số lượng nhập thêm (${safeText(item.unit)})
+            <input type="number" id="stockInAmount" min="0.001" step="0.001" placeholder="Ví dụ: 10" required>
+          </label>
+          <label class="admin-modal-field">
+            Ghi chú (tùy chọn)
+            <input type="text" id="stockInNote" maxlength="120" placeholder="Ví dụ: Nhập bổ sung buổi sáng">
+          </label>
+        `,
+        primary: "Xác nhận nhập kho",
+        onPrimary: async () => {
+          const amount = Number(document.getElementById("stockInAmount")?.value);
+          const noteText = document.getElementById("stockInNote")?.value.trim();
+          if (!Number.isFinite(amount) || amount <= 0) {
+            AdminUI.notify("Nhập số lượng lớn hơn 0.", "error");
+            return false;
+          }
+          const nextStock = Number((currentStock + amount).toFixed(3));
+          await ingredientRequest(`/${item.id}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              name: item.name,
+              unit: item.unit,
+              stock_quantity: nextStock,
+              min_stock: minStock,
+            }),
+          });
+          pushHistory({
+            type: noteText ? `Nhập kho (${noteText})` : "Nhập kho",
+            deltaText: `+${amount.toLocaleString("vi-VN")} ${item.unit}`,
+            afterText: `${nextStock.toLocaleString("vi-VN")} ${item.unit}`,
+            time: new Date().toLocaleString("vi-VN"),
+          });
+          await loadIngredients();
+          AdminUI.notify(`Đã nhập +${amount.toLocaleString("vi-VN")} ${item.unit} cho ${item.name}.`, "success");
+          return true;
+        },
+      });
+      return;
+    }
+
     AdminUI.open({
-      title: label,
-      subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${Number(item.stock_quantity || 0).toLocaleString("vi-VN")} ${safeText(item.unit)}`,
-      content: `<div class="admin-modal-note" role="status">${note}</div><label class="admin-modal-field">${action === "history" ? "Nhật ký" : action === "adjust" ? "Điều chỉnh / Tồn dự kiến" : "Số lượng / Đơn vị"}<span>${action === "history" ? "Chưa có dữ liệu nhật ký từ backend." : "Lưu giao dịch đang tắt cho đến khi backend bổ sung endpoint kho."}</span></label>`,
-      primary: action === "in" ? "Xác nhận nhập kho" : action === "adjust" ? "Yêu cầu phê duyệt" : "Đóng lịch sử",
+      title: "Điều chỉnh kho · Cần phê duyệt",
+      subtitle: `${item.name} · NL-${String(item.id).padStart(3, "0")} · Tồn hiện tại ${currentStock.toLocaleString("vi-VN")} ${safeText(item.unit)}`,
+      content: `<div class="admin-modal-note" role="status">API hiện chỉ hỗ trợ cập nhật tồn trực tiếp qua nút Sửa. Chưa có quy trình phê duyệt điều chỉnh nên thao tác này đang tạm khóa.</div>`,
+      primary: "Đóng",
       primaryDisabled: true,
     });
     return;
