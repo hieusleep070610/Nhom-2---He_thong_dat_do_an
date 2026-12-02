@@ -197,6 +197,24 @@ def change_order_status(
             detail="Bạn không có quyền cập nhật trạng thái đơn hàng này.",
         )
 
+    if is_admin and new_status == "cancelled":
+        cancelled = cancel_order(
+            db,
+            order_id=order_id,
+            actor=customer,
+            is_staff_or_admin=True,
+        )
+        return {
+            "status": "success",
+            "message": "Đã hủy đơn hàng và hoàn tiền cho khách hàng.",
+            "data": {
+                "order_id": cancelled["order_id"],
+                "order_status": cancelled["status"],
+                "payment_status": cancelled["payment_status"],
+                "refunded_amount": float(cancelled["refunded_amount"]),
+            },
+        }
+
     updated_order = update_order_status(
         db=db,
         order_id=order_id,

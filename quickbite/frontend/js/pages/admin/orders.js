@@ -6,6 +6,11 @@ const orderApi = async (path = "", options = {}) => {
 };
 const orderEscape = (v) => String(v ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const orderLocalDate = (value) => { const date = new Date(value); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; };
+const cancelAdminOrder = async (orderId, reason = "Quản trị viên hủy đơn hàng") =>
+  orderApi(`/${orderId}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 const statusNames = { pending: "Chờ bếp xác nhận", confirmed: "Đã xác nhận", preparing: "Đang chuẩn bị", ready: "Sẵn sàng nhận", completed: "Hoàn tất", cancelled: "Đã hủy" };
 const allowedOrderTransitions = { pending: ["confirmed", "cancelled"], confirmed: ["preparing", "cancelled"], preparing: ["ready"], ready: [], completed: [], cancelled: [] };
 const statusOptions = (order) => (allowedOrderTransitions[order.status] || []).map((key) => `<option value="${key}">${statusNames[key]}</option>`).join("");
@@ -25,12 +30,21 @@ async function loadOrders() { orderState("Đang tải danh sách đơn hàng…"
 document.getElementById("orderRows").addEventListener("click", (event) => {
   const row = event.target.closest("tr[data-order-id]"); if (!row || event.target.matches("select")) return;
   const order = adminOrders.find((o) => o.id === Number(row.dataset.orderId)); if (!order) return;
-  AdminUI.open({ title: `Chi tiết ${orderEscape(order.code || `#${order.id}`)}`, subtitle: `${orderEscape(order.customer_name || "Khách hàng")} · ${order.created_at ? new Date(order.created_at).toLocaleString("vi-VN") : "Thời gian chưa có"}`, content: `<label class="admin-modal-field">Món đã đặt<span>${orderEscape(order.title || "Chưa có dữ liệu món")}</span></label><label class="admin-modal-field">Địa chỉ giao hàng theo ghim<span>${orderEscape(order.delivery_address || "—")}</span></label>${order.delivery_instructions ? `<label class="admin-modal-field">Chỉ dẫn giao hàng<span>${orderEscape(order.delivery_instructions)}</span></label>` : ""}<label class="admin-modal-field">Quãng đường<span>${Number(order.delivery_distance_km || 0).toLocaleString("vi-VN")} km</span></label><label class="admin-modal-field">Phí giao hàng<span>${Number(order.delivery_fee || 0).toLocaleString("vi-VN")}₫</span></label><label class="admin-modal-field">Tổng tiền<span>${Number(order.total_amount).toLocaleString("vi-VN")}₫</span></label><label class="admin-modal-field">Trạng thái đơn / thanh toán<span>${orderEscape(statusNames[order.status] || order.status)} · ${orderEscape(order.payment_method || "—")} · ${orderEscape(order.payment_status || "Chưa rõ")}</span></label><div class="admin-modal-note">Địa chỉ và phí được xác định theo ghim khách đã chọn; tài xế giao đến đúng điểm đó.</div>`, primary: ["pending", "confirmed"].includes(order.status) ? "Hủy đơn" : "", danger: true, onPrimary: async () => { AdminUI.open({ title: `Hủy đơn ${orderEscape(order.code || `#${order.id}`)}?`, subtitle: `${orderEscape(statusNames[order.status] || order.status)} · Backend sẽ áp dụng quy tắc nghiệp vụ hiện hành.`, content: `<label class="admin-modal-field">Đơn hàng<span>${orderEscape(order.title || "Món đã đặt")}</span></label><div class="admin-modal-note">Không thay đổi tồn kho hoặc thanh toán từ giao diện. Backend sẽ từ chối trạng thái không hợp lệ.</div>`, primary: "Xác nhận hủy đơn", danger: true, onPrimary: async () => { await orderApi(`/${order.id}/status`, { method: "PATCH", body: JSON.stringify({ new_status: "cancelled" }) }); await loadOrders(); AdminUI.notify("Backend đã chấp nhận cập nhật trạng thái đơn.", "success"); return true; } }); return false; } });
+  AdminUI.open({ title: `Chi tiết ${orderEscape(order.code || `#${order.id}`)}`, subtitle: `${orderEscape(order.customer_name || "Khách hàng")} · ${order.created_at ? new Date(order.created_at).toLocaleString("vi-VN") : "Thời gian chưa có"}`, content: `<label class="admin-modal-field">Món đã đặt<span>${orderEscape(order.title || "Chưa có dữ liệu món")}</span></label><label class="admin-modal-field">Địa chỉ giao hàng theo ghim<span>${orderEscape(order.delivery_address || "—")}</span></label>${order.delivery_instructions ? `<label class="admin-modal-field">Chỉ dẫn giao hàng<span>${orderEscape(order.delivery_instructions)}</span></label>` : ""}<label class="admin-modal-field">Quãng đường<span>${Number(order.delivery_distance_km || 0).toLocaleString("vi-VN")} km</span></label><label class="admin-modal-field">Phí giao hàng<span>${Number(order.delivery_fee || 0).toLocaleString("vi-VN")}₫</span></label><label class="admin-modal-field">Tổng tiền<span>${Number(order.total_amount).toLocaleString("vi-VN")}₫</span></label><label class="admin-modal-field">Trạng thái đơn / thanh toán<span>${orderEscape(statusNames[order.status] || order.status)} · ${orderEscape(order.payment_method || "—")} · ${orderEscape(order.payment_status || "Chưa rõ")}</span></label><div class="admin-modal-note">Nếu đơn đã thanh toán ví, hệ thống sẽ hoàn tiền vào ví khách trước khi đóng trạng thái hủy.</div>`, primary: ["pending", "confirmed"].includes(order.status) ? "Hủy đơn" : "", danger: true, onPrimary: async () => { AdminUI.open({ title: `Hủy đơn ${orderEscape(order.code || `#${order.id}`)}?`, subtitle: `${orderEscape(statusNames[order.status] || order.status)} · Đơn thanh toán ví sẽ được hoàn tiền tự động.`, content: `<label class="admin-modal-field">Đơn hàng<span>${orderEscape(order.title || "Món đã đặt")}</span></label><div class="admin-modal-note">Xác nhận hủy sẽ cập nhật trạng thái đơn, trả nguyên liệu và hoàn tiền ví nếu đã thu tiền.</div>`, primary: "Xác nhận hủy đơn", danger: true, onPrimary: async () => { const result = await cancelAdminOrder(order.id); await loadOrders(); const refunded = Number(result?.refunded_amount || 0); AdminUI.notify(refunded > 0 ? `Đã hủy đơn và hoàn ${refunded.toLocaleString("vi-VN")}₫ vào ví khách.` : "Đã hủy đơn.", "success"); return true; } }); return false; } });
 });
 document.getElementById("orderRows").addEventListener("change", async (event) => {
   const select = event.target.closest("[data-set-status]"); if (!select || !select.value) return;
   const id = Number(select.dataset.setStatus); const requested = select.value; select.disabled = true;
-  try { await orderApi(`/${id}/status`, { method: "PATCH", body: JSON.stringify({ new_status: requested }) }); await loadOrders(); }
+  try {
+    if (requested === "cancelled") {
+      const result = await cancelAdminOrder(id);
+      const refunded = Number(result?.refunded_amount || 0);
+      AdminUI.notify(refunded > 0 ? `Đã hủy đơn và hoàn ${refunded.toLocaleString("vi-VN")}₫ vào ví khách.` : "Đã hủy đơn.", "success");
+    } else {
+      await orderApi(`/${id}/status`, { method: "PATCH", body: JSON.stringify({ new_status: requested }) });
+    }
+    await loadOrders();
+  }
   catch (error) { select.value = ""; orderState(error.message, "error"); }
   finally { select.disabled = false; }
 });

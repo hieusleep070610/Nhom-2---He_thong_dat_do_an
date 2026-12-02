@@ -55,15 +55,28 @@
     const setupPagination = () => {
       const table = document.querySelector(`[data-page-body="${key}"]`);
       if (!table) return;
-      let footer = table.closest(".admin-table-wrap")?.nextElementSibling;
-      if (!footer?.classList.contains("admin-pagination")) { footer = document.createElement("div"); footer.className = "admin-pagination"; table.closest(".admin-table-wrap")?.after(footer); }
+      const wrap = table.closest(".admin-table-wrap");
+      if (!wrap) return;
+      let footer = wrap.nextElementSibling;
+      if (!footer?.matches(`[data-admin-pagination="${key}"]`)) {
+        footer = document.createElement("div");
+        footer.className = "admin-pagination";
+        footer.dataset.adminPagination = key;
+        wrap.after(footer);
+      }
       const from = total ? (current - 1) * size + 1 : 0, to = Math.min(current * size, total);
-      footer.innerHTML = `<span>Hiển thị ${from}–${to} / ${total}</span><div><button class="btn btn-secondary" type="button" data-page-prev="${key}" ${current <= 1 ? "disabled" : ""}>Trước</button><span>${current} / ${pages}</span><button class="btn btn-secondary" type="button" data-page-next="${key}" ${current >= pages ? "disabled" : ""}>Sau</button></div>`;
+      const pageButtons = Array.from({ length: pages }, (_, index) => {
+        const pageNumber = index + 1;
+        return `<button class="btn ${pageNumber === current ? "btn-primary" : "btn-secondary"}" type="button" data-page-go="${key}" data-page-number="${pageNumber}" ${pageNumber === current ? 'aria-current="page"' : ""}>${pageNumber}</button>`;
+      }).join("");
+      footer.innerHTML = `<span>Hiển thị ${from}–${to} / ${total}</span><div><button class="btn btn-secondary" type="button" data-page-prev="${key}" ${current <= 1 ? "disabled" : ""}>‹</button>${pageButtons}<button class="btn btn-secondary" type="button" data-page-next="${key}" ${current >= pages ? "disabled" : ""}>›</button></div>`;
       footer.querySelector("[data-page-prev]").addEventListener("click", () => { pageState[key] = current - 1; render(); });
       footer.querySelector("[data-page-next]").addEventListener("click", () => { pageState[key] = current + 1; render(); });
+      footer.querySelectorAll("[data-page-go]").forEach((button) => {
+        button.addEventListener("click", () => { pageState[key] = Number(button.dataset.pageNumber); render(); });
+      });
     };
-    if (table) setupPagination();
-    else queueMicrotask(setupPagination);
+    queueMicrotask(setupPagination);
     return items.slice((current - 1) * size, current * size);
   };
   root.addEventListener("click", (event) => { if (event.target.closest("[data-modal-close], .admin-modal-x") || event.target === backdrop) close(); });

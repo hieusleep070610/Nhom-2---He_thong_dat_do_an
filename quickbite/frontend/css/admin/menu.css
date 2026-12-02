@@ -125,8 +125,8 @@
 .recipe-line input, .recipe-line select { min-width: 0; padding: 10px; border: 1px solid #d1d5db; border-radius: 7px; background: #fff; }
 .admin-table .btn { padding: 7px 11px; }
 .admin-pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 4px 0; color: #667085; font-size: 12px; }
-.admin-pagination > div { display: flex; align-items: center; gap: 12px; }
-.admin-pagination .btn { padding: 7px 12px; }
+.admin-pagination > div { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.admin-pagination .btn { min-width: 36px; padding: 7px 10px; }
 .dish-thumbnail { width: 58px; height: 48px; border-radius: 8px; }
 .admin-no-image { display: inline-grid; place-items: center; width: 58px; min-height: 44px; padding: 3px; border: 1px dashed #d4d9e0; border-radius: 8px; color: #8b95a1; font-size: 10px; text-align: center; }
 .admin-dish-cell { display: flex; align-items: center; gap: 10px; min-width: 180px; }
