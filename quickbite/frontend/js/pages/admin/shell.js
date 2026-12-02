@@ -70,7 +70,7 @@ if (sideEl) {
   if (!shell) return;
   const side = shell.querySelector(".admin-side");
   if (side) {
-    side.innerHTML = `<a class="admin-brand" href="index.html"><strong>foodie</strong><small>QUẢN TRỊ HỆ THỐNG</small></a><nav class="admin-nav" aria-label="Quản trị">${pages.map(([key, label, href], index) => `<a href="${href}" class="${page === key ? "is-active" : ""}"><span>${String(index + 1).padStart(2, "0")}</span>${label}</a>`).join("")}</nav><div class="admin-branch"><small>CHI NHÁNH</small><strong id="adminStoreName">Cửa hàng</strong><span id="adminStoreAddress">Số 310/3, Ngọc Đại, Đại Mỗ, Hà Nội</span><small class="admin-privacy">Phiên quản trị được bảo mật</small><button class="admin-logout" id="adminLogout" type="button"><span aria-hidden="true">↪</span> Đăng xuất</button></div>`;
+    side.innerHTML = `<a class="admin-brand" href="index.html"><strong>Quickbite</strong><small>QUẢN TRỊ HỆ THỐNG</small></a><nav class="admin-nav" aria-label="Quản trị">${pages.map(([key, label, href], index) => `<a href="${href}" class="${page === key ? "is-active" : ""}"><span>${String(index + 1).padStart(2, "0")}</span>${label}</a>`).join("")}</nav><div class="admin-branch"><small>CHI NHÁNH</small><strong id="adminStoreName">Cửa hàng</strong><span id="adminStoreAddress">Số 310/3, Ngọc Đại, Đại Mỗ, Hà Nội</span><small class="admin-privacy">Phiên quản trị được bảo mật</small><button class="admin-logout" id="adminLogout" type="button"><span aria-hidden="true">↪</span> Đăng xuất</button></div>`;
     fetch(`${CONFIG.API_BASE_URL}/delivery/store-location`).then((response) => response.json()).then((payload) => {
       const store = payload?.statusCode ? payload.data : payload;
       if (store?.configured) {
@@ -105,7 +105,7 @@ if (sideEl) {
     const date = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
     const topbar = document.createElement("header");
     topbar.className = "admin-topbar";
-    topbar.innerHTML = `<div>Foodie <span>/</span> Quản trị vận hành</div><div class="admin-topbar-meta"><time>${date}</time><span>·</span><span>${name}</span><span>/</span><span>Quản trị viên</span></div>`;
+    topbar.innerHTML = `<div>Quickbite <span>/</span> Quản trị vận hành</div><div class="admin-topbar-meta"><time>${date}</time><span>·</span><span>${name}</span><span>/</span><span>Quản trị viên</span></div>`;
     main.prepend(topbar);
   }
 })();
