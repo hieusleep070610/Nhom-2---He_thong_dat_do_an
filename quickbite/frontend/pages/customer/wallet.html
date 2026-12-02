@@ -9,6 +9,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../../css/common/style.css">
+  <style>
+    /* Ô nhập số tiền (style.css đang reset input trong .foodie-body nên cần ghi đè) */
+    .foodie-body .wallet-input {
+      width: 100%; max-width: 320px; height: 46px; padding: 0 14px;
+      border: 1px solid #eef1f3; border-radius: 12px; background: #f4f6f8; font: inherit;
+    }
+    .foodie-body .wallet-input:focus { outline: 2px solid #ffe3c4; background: #fff; }
+    .wallet-btn { max-width: 220px; margin-top: 14px; }
+    .wallet-amount-plus { color: #00a251; font-weight: 600; }
+    .wallet-amount-minus { color: #e11d48; font-weight: 600; }
+  </style>
 </head>
 <body class="foodie-body">
   <header class="fd-header">
@@ -32,7 +43,6 @@
   <main class="fd-main">
     <h1>Ví Foodie</h1>
     <p class="ck-lead">Quản lý và theo dõi hoạt động Foodie</p>
-    <!-- <p id="db-status-badge" class="ck-hint">Đang kiểm tra kết nối...</p> -->
 
     <section class="metric-grid">
       <article class="metric-card">
@@ -62,6 +72,42 @@
       <h2>Thông tin ví của bạn</h2>
       <p id="wallet-message" role="status">Đang tải thông tin ví…</p>
       <a class="data-row" href="orders.html"><span>Lịch sử đơn hàng</span><span>Xem →</span></a>
+    </section>
+
+    <!-- Chưa có ví: hiện nút tạo ví -->
+    <section class="panel" id="create-panel" hidden>
+      <h2>Bạn chưa có ví Foodie</h2>
+      <p class="ck-hint">Tạo ví để thanh toán đơn hàng và nhận hoàn tiền khi đơn bị hủy.</p>
+      <button class="fd-add wallet-btn" id="btn-create-wallet" type="button">Tạo ví ngay</button>
+    </section>
+
+    <!-- Đã có ví: nạp tiền -->
+    <section class="panel" id="topup-panel" hidden>
+      <h2>Nạp tiền vào ví</h2>
+      <p class="ck-slot-label">Chọn nhanh số tiền</p>
+      <div class="ck-slots" id="topup-presets">
+        <button type="button" class="ck-slot" data-amount="50000">50.000đ</button>
+        <button type="button" class="ck-slot" data-amount="100000">100.000đ</button>
+        <button type="button" class="ck-slot" data-amount="200000">200.000đ</button>
+        <button type="button" class="ck-slot" data-amount="500000">500.000đ</button>
+      </div>
+      <p class="ck-slot-label">Hoặc nhập số tiền khác</p>
+      <input class="wallet-input" id="topup-amount" type="number" min="10000" max="5000000" step="1000" placeholder="Ví dụ: 150000">
+      <p class="ck-hint">Tối thiểu 10.000đ, tối đa 5.000.000đ mỗi lần, là bội số của 1.000đ.</p>
+      <p class="text-error" id="topup-error" hidden></p>
+      <button class="fd-add wallet-btn" id="btn-topup" type="button">Nạp tiền</button>
+    </section>
+
+    <!-- Lịch sử giao dịch ví -->
+    <section class="panel" id="history-panel" hidden>
+      <h2>Lịch sử giao dịch</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Thời gian</th><th>Loại giao dịch</th><th>Số tiền</th></tr></thead>
+          <tbody id="txn-body"></tbody>
+        </table>
+      </div>
+      <p class="ck-hint" id="txn-empty" hidden>Chưa có giao dịch nào.</p>
     </section>
   </main>
 
